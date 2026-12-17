@@ -26,7 +26,7 @@
 ## 3. Technology and coding standards
 
 ### C# (workflow-service)
-- .NET 10 LTS, ASP.NET Core minimal APIs, nullable enabled. Records for API shapes; constructor (primary-constructor) injection.
+- .NET 8, ASP.NET Core minimal APIs, nullable enabled. Records for API shapes; constructor (primary-constructor) injection.
 - Folders by responsibility (`Model`, `Engine`, `Services`, `Api`, `Data`); the model and engine stay free of I/O.
 - Dapper + Npgsql with parameters only (never string-built SQL). One migration file per schema change (`Data/Sql/NNN_name.sql`);
   never edit an applied migration.

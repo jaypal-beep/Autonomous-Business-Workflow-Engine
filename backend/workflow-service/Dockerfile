@@ -1,7 +1,7 @@
-# FlowForge workflow service (ASP.NET Core, .NET 10 LTS).
+# FlowForge workflow service (ASP.NET Core, .NET 8).
 # The build stage runs the unit tests: a failing test fails the image build.
 
-FROM mcr.microsoft.com/dotnet/sdk:10.0-alpine AS build
+FROM mcr.microsoft.com/dotnet/sdk:8.0-alpine AS build
 WORKDIR /src
 COPY src/FlowForge.Api/FlowForge.Api.csproj src/FlowForge.Api/
 COPY tests/FlowForge.Api.Tests/FlowForge.Api.Tests.csproj tests/FlowForge.Api.Tests/
@@ -11,7 +11,7 @@ COPY tests/ tests/
 RUN dotnet test tests/FlowForge.Api.Tests/FlowForge.Api.Tests.csproj -c Release --no-restore \
  && dotnet publish src/FlowForge.Api/FlowForge.Api.csproj -c Release --no-restore -o /app
 
-FROM mcr.microsoft.com/dotnet/aspnet:10.0-alpine
+FROM mcr.microsoft.com/dotnet/aspnet:8.0-alpine
 WORKDIR /app
 ENV ASPNETCORE_URLS=http://0.0.0.0:8081 \
     ASPNETCORE_ENVIRONMENT=Production \

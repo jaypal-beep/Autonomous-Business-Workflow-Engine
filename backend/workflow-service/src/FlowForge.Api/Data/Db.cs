@@ -77,11 +77,11 @@ public static class DbSetup
     {
         var b = new NpgsqlConnectionStringBuilder
         {
-            Host = cfg["DB_HOST"] ?? "database",
+            Host = cfg["Db:Host"] ?? "localhost",
             Port = 5432,
-            Database = cfg["POSTGRES_DB"] ?? "flowforge",
-            Username = cfg["POSTGRES_USER"] ?? "flowforge",
-            Password = (cfg["db_password"] ?? "").Trim(),
+            Database = cfg["flowforge"] ?? "flowforge",
+            Username = cfg["postgres"] ?? "postgres",
+            Password = (cfg["postgres"] ?? "postgres").Trim(),
             MaxPoolSize = 30,
         };
         return b.ConnectionString;

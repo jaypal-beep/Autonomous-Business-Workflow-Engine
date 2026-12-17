@@ -236,7 +236,7 @@ public sealed class VersionService(NpgsqlDataSource db, AiClient ai)
     internal static async Task<List<string>> KnownRolesAsync(NpgsqlConnection c, NpgsqlTransaction? tx = null) =>
         (await c.QueryAsync<string>("select code from role_catalogue where tenant_id = 'default' and active", transaction: tx)).ToList();
 
-    private static string Sha256(string s) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(s)));
+    private static string Sha256(string s) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(s))).ToLowerInvariant();
 }
 
 /// <summary>Append-only audit trail (FR-011).</summary>

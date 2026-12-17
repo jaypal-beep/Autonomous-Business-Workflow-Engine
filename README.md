@@ -11,7 +11,7 @@ Requirements and design: see [`Documentation/`](Documentation/).
 | Folder | Service | Tech | Internal port |
 |---|---|---|---|
 | `frontend/` | Web app + single public entry point (nginx) | Angular 21, TypeScript | 8080 → `${PORT}` |
-| `backend/workflow-service/` | Workflows, versions, checks, test runs, approval, go-live, applications, tasks | ASP.NET Core, .NET 10 | 8081 |
+| `backend/workflow-service/` | Workflows, versions, checks, test runs, approval, go-live, applications, tasks | ASP.NET Core, .NET 8 | 8081 |
 | `backend/ai-service/` | Description → Process Model (AI only) | Python 3.13, FastAPI | 8000 |
 | `backend/keycloak/` | Sign-in and roles (served at `/auth`) | Keycloak 26 | 8080 |
 | `database/` | Application, engine and Keycloak data | PostgreSQL 18 | 5432 |
@@ -44,7 +44,7 @@ Then open http://localhost:8088.
 
 ## Develop without Docker
 
-* Backend: `cd backend/workflow-service && dotnet test tests/FlowForge.Api.Tests` (needs the .NET 10 SDK; running the API needs PostgreSQL and Keycloak)
+* Backend: `cd backend/workflow-service && dotnet test tests/FlowForge.Api.Tests` (needs the .NET 8 SDK; running the API needs PostgreSQL and Keycloak)
 * AI service: `cd backend/ai-service && pip install -r requirements-dev.txt && pytest`
 * Frontend: `cd frontend && npm install && npm start` (proxies `/api` and `/auth` like nginx)
 * Frontend without any backend: `npm run preview`, then open `http://localhost:4200/?as=owner` (or `approver`, `clerk`, `applicant`): fixture data, no sign-in, dev-only

@@ -74,7 +74,7 @@ Refinement uses the same call with `current_model`, so the AI edits rather than 
 | Layer | Brief mandates | Used | Notes |
 |---|---|---|---|
 | Frontend | React + TypeScript | Angular 21.2 (LTS), TS 5.9, standalone components + signals, zoneless | **Deviation at team request (17 Dec)**: Angular instead of React. UX4G `ux4g-web-components@3.4.0`; bpmn-js 18 for diagrams. React version kept in `archive/frontend-react/` |
-| Core services | Java 25, Spring Boot 4 | ASP.NET Core, .NET 10 LTS, minimal APIs, Dapper + Npgsql | **Deviation at team request (17 Dec)**: .NET instead of Java. No Python in core services. Java version kept in `archive/workflow-service-java/` |
+| Core services | Java 25, Spring Boot 4 | ASP.NET Core, .NET 8, minimal APIs, Dapper + Npgsql | **Deviation at team request (17 Dec)**: .NET instead of Java. No Python in core services. Java version kept in `archive/workflow-service-java/` |
 | Workflow engine | Flowable/Camunda-compatible BPMN | Own executor of the Process Model (`Engine/Executor.cs`), state in PostgreSQL | No mature .NET BPMN engine fits the timeline. Standard BPMN 2.0 XML is still generated from every version (diagram + export to BPMN tools). Single token, no parallel branches (Process Models have none) |
 | AI | Python 3.13 / FastAPI, approved AI | FastAPI 0.128, OpenAI gpt-4.1 | Fallback to sample model if no key |
 | Database | PostgreSQL 18 | postgres:18-alpine | Embedded SQL migrations run at start (`Data/Sql/NNN_*.sql`, `schema_migrations`) |

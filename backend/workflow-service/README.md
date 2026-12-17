@@ -1,6 +1,6 @@
 # workflow-service
 
-ASP.NET Core (.NET 10 LTS) Web API for FlowForge: versions and checks of workflows, test runs, maker-checker approval,
+ASP.NET Core (.NET 8) Web API for FlowForge: versions and checks of workflows, test runs, maker-checker approval,
 go-live, and the live applications with their task inbox. Open `FlowForge.sln` in Visual Studio 2022 (17.14+) or later.
 
 | Folder | What is in it |
@@ -16,7 +16,7 @@ go-live, and the live applications with their task inbox. Open `FlowForge.sln` i
 
 ## Run locally
 
-Needs the .NET 10 SDK, PostgreSQL on `localhost:5432` and Keycloak on `localhost:8080/auth` (for example the compose
+Needs the .NET 8 SDK, PostgreSQL on `localhost:5432` and Keycloak on `localhost:8080/auth` (for example the compose
 stack). Settings live in `appsettings.json`; `appsettings.Development.json` points them at `localhost`. The database
 password is never in a file in git: set it once as a user secret.
 

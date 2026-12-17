@@ -24,7 +24,8 @@ builder.Services
 
 // Used by the error middleware when it writes { "message": "..." }.
 builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.PropertyNamingPolicy = Json.Options.PropertyNamingPolicy);
-builder.Services.AddOpenApi();
+builder.Services.AddEndpointsApiExplorer();
+builder.Services.AddSwaggerGen();
 
 DbSetup.ConfigureDapper();
 builder.Services.AddSingleton(_ => NpgsqlDataSource.Create(DbSetup.ConnectionString(builder.Configuration)));
@@ -49,7 +50,7 @@ app.UseMiddleware<ErrorMiddleware>();
 if (app.Environment.IsDevelopment())
 {
     // API description at /openapi/v1.json, for local development only.
-    app.MapOpenApi();
+    app.UseSwagger(o => o.RouteTemplate = "openapi/{documentName}.json");
 }
 
 app.UseAuthentication();

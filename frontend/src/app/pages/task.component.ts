@@ -4,88 +4,81 @@ import { completeTask, fmtDate, getTask, roleLabel, type FormField, type TaskDet
 import { Session } from '../core/session';
 import { AlertComponent } from '../shared/alert.component';
 import { BreadcrumbComponent } from '../shared/breadcrumb.component';
+import { IconComponent } from '../shared/icon.component';
 import { BusyComponent, LoadingComponent, errorText } from '../shared/loading.component';
+import { MagneticDirective, SpotlightDirective } from '../shared/motion';
 
 /** One task: what the application says so far, and the form this step needs (generated from the workflow). */
 @Component({
   standalone: true,
   selector: 'ff-task',
-  imports: [AlertComponent, BreadcrumbComponent, BusyComponent, LoadingComponent],
+  imports: [AlertComponent, BreadcrumbComponent, IconComponent, BusyComponent, LoadingComponent, MagneticDirective, SpotlightDirective],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  styles: `
+    .layout { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 20px; align-items: start; }
+    .layout.single { grid-template-columns: minmax(0, 720px); }
+    @media (max-width: 1000px) { .layout { grid-template-columns: minmax(0, 1fr); } }
+    dl { display: flex; flex-direction: column; gap: 8px; }
+    dl div { padding: 10px 12px; border-radius: 12px; background: var(--panel-2); }
+    dt { font-size: 11.5px; color: var(--dim); } dd { margin: 0; font-weight: 600; }
+    fieldset { border: 0; padding: 0; }
+    .lbl-gu { color: var(--saffron-2); font-weight: 500; }
+  `,
   template: `
-    <div class="ux4g-d-flex ux4g-flex-column ux4g-gap-y-l">
-      <ff-breadcrumb [items]="[{ label: 'My tasks', link: '/tasks' }, { label: detail()?.task?.name ?? 'Task' }]" />
+    <div class="stack">
+      <div class="reveal"><ff-breadcrumb [items]="[{ label: 'My tasks', link: '/tasks' }, { label: detail()?.task?.name ?? 'Task' }]" /></div>
       @if (loadError()) {
         <ff-alert kind="error" title="This task couldn't be opened">{{ loadError() }}</ff-alert>
       } @else { @if (detail(); as d) {
-        <div>
-          <h1 class="ux4g-heading-l-strong">{{ d.task.name }}</h1>
-          <p class="ux4g-body-m-default ux4g-text-neutral-secondary">
-            {{ d.task.processName }} · application {{ d.task.reference }} · {{ d.task.assignee ? 'for you' : 'for ' + role(d.task.role) }}{{ d.task.dueAt ? ' · due ' + date(d.task.dueAt) : '' }}
-          </p>
+        <div class="reveal" style="--i:1">
+          <h1 class="h1"><span class="grad">{{ d.task.name }}</span></h1>
+          <div class="sub">
+            <span class="chip">{{ d.task.reference }}</span><span>{{ d.task.processName }}</span>
+            <span class="pill pill-violet"><ff-icon name="user" [size]="12" />{{ d.task.assignee ? 'For you' : 'For ' + role(d.task.role) }}</span>
+            @if (d.task.overdue) { <span class="pill pill-bad"><ff-icon name="clock" [size]="12" />Overdue since {{ date(d.task.dueAt) }}</span> }
+            @else if (d.task.dueAt) { <span class="pill pill-neutral"><ff-icon name="calendar" [size]="12" />Due {{ date(d.task.dueAt) }}</span> }
+          </div>
         </div>
-        @if (d.task.overdue) { <ff-alert kind="warning" title="This task is overdue">It was due on {{ date(d.task.dueAt) }}.</ff-alert> }
 
-        @if (d.application.length) {
-          <section class="ux4g-card ux4g-card-outline" aria-labelledby="app-data">
-            <div class="ux4g-card-body ux4g-d-flex ux4g-flex-column ux4g-gap-y-s">
-              <h2 id="app-data" class="ux4g-heading-s-strong">Application so far</h2>
-              <div class="ux4g-table-responsive ux4g-table-rounded">
-                <table class="ux4g-table ux4g-table-m">
-                  <tbody>
-                    @for (a of d.application; track a.key) { <tr><th scope="row">{{ a.label }}</th><td>{{ show(a.value) }}</td></tr> }
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          </section>
-        }
+        <div class="layout" [class.single]="!d.application.length">
+          @if (d.application.length) {
+            <section class="card card-pad stack reveal" style="--i:2;--gap:12px" aria-labelledby="app-data" ffSpotlight>
+              <h2 id="app-data" class="h3">Application so far</h2>
+              <dl>@for (a of d.application; track a.key) { <div><dt>{{ a.label }}</dt><dd>{{ show(a.value) }}</dd></div> }</dl>
+            </section>
+          }
 
-        <form class="ux4g-card ux4g-card-outline" (submit)="submit($event, d)" novalidate aria-labelledby="form-title">
-          <div class="ux4g-card-body ux4g-d-flex ux4g-flex-column ux4g-gap-y-m">
-            <h2 id="form-title" class="ux4g-heading-s-strong">{{ d.fields.length ? 'Fill in and complete' : 'Complete this step' }}</h2>
+          <form class="card card-pad stack reveal" style="--i:3;--gap:18px" (submit)="submit($event, d)" novalidate aria-labelledby="form-title" ffSpotlight>
+            <h2 id="form-title" class="h2">{{ d.fields.length ? 'Fill in and complete' : 'Complete this step' }}</h2>
             @if (error()) { <ff-alert kind="error" title="Not completed">{{ error() }}</ff-alert> }
-            @if (missing().length) {
-              <ff-alert kind="error" title="Some answers are missing">Fill in: {{ missing().join('; ') }}</ff-alert>
-            }
+            @if (missing().length) { <ff-alert kind="error" title="Some answers are missing">Fill in: {{ missing().join('; ') }}</ff-alert> }
             @for (f of d.fields; track f.key) {
               @if (f.type === 'boolean') {
-                <fieldset class="ux4g-d-flex ux4g-flex-column ux4g-gap-y-xs">
-                  <legend class="ux4g-label-m-default">{{ f.label_en }}{{ f.required ? '' : ' (optional)' }}@if (f.label_gu) { · <span lang="gu">{{ f.label_gu }}</span> }</legend>
-                  <div class="ux4g-d-flex ux4g-gap-x-l">
+                <fieldset class="field">
+                  <legend>{{ f.label_en }}{{ f.required ? '' : ' (optional)' }}@if (f.label_gu) { <span class="lbl-gu" lang="gu"> · {{ f.label_gu }}</span> }</legend>
+                  <div class="row" style="margin-top:4px">
                     @for (opt of yesNo; track opt.label) {
-                      <label class="ux4g-radio ux4g-radio-m">
-                        <input type="radio" class="ux4g-radio-input" [name]="f.key" [checked]="values()[f.key] === opt.value"
-                          (change)="set(f.key, opt.value)" [disabled]="busy()" />
-                        <span class="ux4g-radio-control"><span class="ux4g-radiomark"></span></span>
-                        <span class="ux4g-radio-content">{{ opt.label }}</span>
-                      </label>
+                      <label class="choice"><input type="radio" [name]="f.key" [checked]="values()[f.key] === opt.value" (change)="set(f.key, opt.value)" [disabled]="busy()" />{{ opt.label }}</label>
                     }
                   </div>
+                  @if (isMissing(f)) { <span class="err">This answer is required.</span> }
                 </fieldset>
               } @else {
-                <div class="ux4g-input-container ux4g-input-m" [class.ux4g-input-error]="isMissing(f)" [class.ux4g-input-default]="!isMissing(f)">
-                  <label class="ux4g-label-m-default" [for]="'f-' + f.key">{{ f.label_en }}{{ f.required ? '' : ' (optional)' }}@if (f.label_gu) { · <span lang="gu">{{ f.label_gu }}</span> }</label>
-                  <div class="ux4g-input">
-                    <input class="ux4g-input-input" [id]="'f-' + f.key" [type]="inputType(f)" [value]="values()[f.key] ?? ''"
-                      [attr.inputmode]="f.type === 'number' ? 'decimal' : null" [attr.aria-describedby]="'h-' + f.key"
-                      [attr.aria-invalid]="isMissing(f) ? true : null" (input)="set(f.key, $any($event.target).value)" [disabled]="busy()" />
-                  </div>
-                  <div class="ux4g-input-helper" [id]="'h-' + f.key">
-                    <span class="ux4g-icon-outlined" aria-hidden="true">{{ isMissing(f) ? 'error' : 'info' }}</span>
-                    <span class="ux4g-input-helper-text">{{ isMissing(f) ? 'This answer is required.' : help(f) }}</span>
-                  </div>
+                <div class="field">
+                  <label [for]="'f-' + f.key">{{ f.label_en }}{{ f.required ? '' : ' (optional)' }}@if (f.label_gu) { <span class="lbl-gu" lang="gu"> · {{ f.label_gu }}</span> }</label>
+                  <input class="input" [id]="'f-' + f.key" [type]="inputType(f)" [value]="values()[f.key] ?? ''"
+                    [attr.inputmode]="f.type === 'number' ? 'decimal' : null" [attr.aria-describedby]="'h-' + f.key"
+                    [attr.aria-invalid]="isMissing(f) ? true : null" (input)="set(f.key, $any($event.target).value)" [disabled]="busy()" />
+                  <span [id]="'h-' + f.key" [class]="isMissing(f) ? 'err' : 'help'">{{ isMissing(f) ? 'This answer is required.' : help(f) }}</span>
                 </div>
               }
             }
-            <div class="ux4g-d-flex ux4g-ai-center ux4g-gap-x-m">
-              <button type="submit" class="ux4g-btn ux4g-btn-primary ux4g-btn-m" [disabled]="busy()">
-                <span class="ux4g-icon-outlined" aria-hidden="true">task_alt</span>Complete task
-              </button>
+            <div class="row">
+              <button type="submit" class="btn btn-primary" ffMagnetic [disabled]="busy()"><ff-icon name="check" />Complete task</button>
               @if (busy()) { <ff-busy text="Saving…" /> }
             </div>
-          </div>
-        </form>
+          </form>
+        </div>
       } @else {
         <ff-loading label="Loading task" />
       } }
@@ -120,7 +113,6 @@ export class TaskComponent {
   }
 
   protected isMissing(f: FormField) { return this.tried() && this.empty(f); }
-
   protected inputType(f: FormField) { return f.type === 'number' ? 'number' : f.type === 'date' ? 'date' : 'text'; }
 
   protected help(f: FormField) {
@@ -136,7 +128,6 @@ export class TaskComponent {
     e.preventDefault();
     this.tried.set(true);
     if (this.missing().length) {
-      // Move focus to the first unanswered question.
       const first = d.fields.find((f) => this.empty(f));
       if (first) (document.getElementById('f-' + first.key) ?? document.querySelector<HTMLElement>(`input[name="${first.key}"]`))?.focus();
       return;
@@ -145,7 +136,7 @@ export class TaskComponent {
     this.error.set(null);
     try {
       await completeTask(d.task.id, this.values());
-      this.session.notice.set(`"${d.task.name}" for ${d.task.reference} is done. The application has moved to its next step.`);
+      this.session.show({ title: `${d.task.name} done`, text: `${d.task.reference} has moved to its next step.` });
       await this.router.navigateByUrl('/tasks');
     } catch (err) {
       this.error.set(errorText(err));

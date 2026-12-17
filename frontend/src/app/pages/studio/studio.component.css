@@ -1,0 +1,15 @@
+.studio { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 20px; align-items: start; }
+.studio.solo { grid-template-columns: minmax(0, 1fr); }
+@media (max-width: 1180px) { .studio { grid-template-columns: minmax(0, 1fr); } }
+.canvas { min-height: 460px; display: flex; flex-direction: column; }
+.panel { position: relative; padding: 16px 18px 18px; flex: 1; }
+.decide { border-color: rgba(255, 204, 77, .35); }
+.badge-ic { width: 42px; height: 42px; border-radius: 14px; display: grid; place-items: center; color: #1b0d00; background: linear-gradient(135deg, #ffd27a, #ff9a3c); box-shadow: 0 10px 26px -10px rgba(255, 154, 60, .8); }
+
+.steps { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.step { display: flex; align-items: center; gap: 14px; padding: 12px 14px; border-radius: 14px; background: var(--panel-2); border: 1px solid transparent;
+  opacity: 0; animation: ff-up .6s var(--ease) forwards; animation-delay: calc(var(--i) * 50ms); transition: border-color .3s, transform .35s var(--ease), background .3s; }
+.step:hover { border-color: var(--line-2); transform: translateX(4px); background: var(--panel-3); }
+.step .ic { width: 34px; height: 34px; border-radius: 11px; display: grid; place-items: center; flex: none; background: rgba(139, 108, 255, .14); color: var(--violet-2); }
+.step .ic[data-type=userTask] { background: rgba(255, 154, 60, .14); color: var(--saffron-2); }
+.step .ic[data-type=start], .step .ic[data-type=end] { background: var(--ok-bg); color: var(--ok); }

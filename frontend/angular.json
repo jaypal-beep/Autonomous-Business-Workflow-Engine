@@ -31,11 +31,11 @@
               }
             ],
             "styles": [
-              "ux4g-web-components/styles.css",
-              "bpmn-js/dist/assets/diagram-js.css",
-              "bpmn-js/dist/assets/bpmn-js.css",
-              "src/theme.css",
-              "src/app.css"
+              "@fontsource-variable/sora/index.css",
+              "@fontsource-variable/inter/index.css",
+              "@fontsource/noto-sans-gujarati/400.css",
+              "@fontsource/noto-sans-gujarati/600.css",
+              "src/styles.css"
             ],
             "allowedCommonJsDependencies": []
           },
@@ -44,13 +44,13 @@
               "budgets": [
                 {
                   "type": "initial",
-                  "maximumWarning": "1.5MB",
-                  "maximumError": "2MB"
+                  "maximumWarning": "700kB",
+                  "maximumError": "1.2MB"
                 },
                 {
                   "type": "anyComponentStyle",
-                  "maximumWarning": "4kB",
-                  "maximumError": "8kB"
+                  "maximumWarning": "12kB",
+                  "maximumError": "24kB"
                 }
               ],
               "outputHashing": "all"

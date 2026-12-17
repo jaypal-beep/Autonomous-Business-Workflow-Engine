@@ -1,47 +1,49 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { IconComponent } from './icon.component';
 
-// Workflow status = colour + icon + label (Design.md §3). Tag markup per UX4G Tags contract.
+// Workflow status = colour + icon + label, so colour is never the only signal.
 const STATUS: Record<string, { cls: string; icon: string; label: string }> = {
-  DRAFT: { cls: 'ux4g-tag-tonal-neutral', icon: 'edit_note', label: 'Draft' },
-  CHECKED: { cls: 'ux4g-tag-outline-info', icon: 'fact_check', label: 'Checked' },
-  TESTED: { cls: 'ux4g-tag-outline-success', icon: 'science', label: 'Tested' },
-  PENDING_APPROVAL: { cls: 'ux4g-tag-filled-warning', icon: 'hourglass_top', label: 'Pending approval' },
-  APPROVED: { cls: 'ux4g-tag-filled-info', icon: 'verified', label: 'Approved' },
-  RETURNED: { cls: 'ux4g-tag-filled-error', icon: 'undo', label: 'Returned' },
-  LIVE: { cls: 'ux4g-tag-filled-success', icon: 'check_circle', label: 'Live' },
-  REPLACED: { cls: 'ux4g-tag-outline-neutral', icon: 'history', label: 'Replaced' },
-  RETIRED: { cls: 'ux4g-tag-outline-neutral', icon: 'archive', label: 'Retired' },
+  DRAFT: { cls: 'pill-neutral', icon: 'edit', label: 'Draft' },
+  CHECKED: { cls: 'pill-info', icon: 'shield', label: 'Checked' },
+  TESTED: { cls: 'pill-violet', icon: 'beaker', label: 'Tested' },
+  PENDING_APPROVAL: { cls: 'pill-warn', icon: 'clock', label: 'Pending approval' },
+  APPROVED: { cls: 'pill-info', icon: 'approve', label: 'Approved' },
+  RETURNED: { cls: 'pill-bad', icon: 'undo', label: 'Returned' },
+  LIVE: { cls: 'pill-ok', icon: 'bolt', label: 'Live' },
+  REPLACED: { cls: 'pill-neutral', icon: 'history', label: 'Replaced' },
+  RETIRED: { cls: 'pill-neutral', icon: 'audit', label: 'Retired' },
 };
 
 @Component({
   standalone: true,
   selector: 'ff-status-tag',
+  imports: [IconComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { '[class]': "s().cls + ' ux4g-tag-s'" },
-  template: `<i class="ux4g-icon-outlined" aria-hidden="true">{{ s().icon }}</i>{{ s().label }}`,
+  host: { '[class]': "'pill ' + s().cls" },
+  template: `<ff-icon [name]="s().icon" [size]="13" [stroke]="2.2" />{{ s().label }}`,
 })
 export class StatusTagComponent {
   readonly status = input.required<string>();
   protected readonly s = computed(() => STATUS[this.status()] ?? STATUS['DRAFT']);
 }
 
-/** "AI draft" marker. UX4G has no tertiary tag variant, so the violet comes from the tertiary icon colour. */
 @Component({
   standalone: true,
   selector: 'ff-ai-tag',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'ux4g-tag-tonal-neutral ux4g-tag-s' },
-  template: `<i class="ux4g-icon-outlined ux4g-text-tertiary" aria-hidden="true">auto_awesome</i>AI draft`,
+  host: { class: 'chip ai' },
+  template: `<span class="pulse"></span>Forged by AI`,
 })
 export class AiTagComponent {}
 
-/** Small tag with an explicit look, for results and due dates. */
+/** Small pill with an explicit look: ok | warn | bad | info | violet | saffron | neutral. */
 @Component({
   standalone: true,
   selector: 'ff-tag',
+  imports: [IconComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { '[class]': "look() + ' ux4g-tag-s'" },
-  template: `<i class="ux4g-icon-outlined" aria-hidden="true">{{ icon() }}</i><ng-content />`,
+  host: { '[class]': "'pill pill-' + look()" },
+  template: `<ff-icon [name]="icon()" [size]="13" [stroke]="2.2" /><ng-content />`,
 })
 export class TagComponent {
   readonly look = input.required<string>();

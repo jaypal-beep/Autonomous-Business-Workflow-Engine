@@ -1,0 +1,203 @@
+@if (session.loaded() && !session.isAdmin()) {
+  <ff-alert kind="info" title="Only administrators can open Master admin">Ask your administrator for the Admin role.</ff-alert>
+} @else {
+  <div class="stack">
+    <div class="crumb reveal"><a routerLink="/admin/users">Master admin</a><span aria-hidden="true">/</span><span aria-current="page">{{ info().label }}</span></div>
+
+    <div class="page-head">
+      <div class="reveal" style="--i:1">
+        <h1 class="h1"><span class="grad">Command centre</span></h1>
+        <p class="sub">{{ info().text }}
+          @if (!unavailable()) { <span class="chip"><span class="pulse" style="color:var(--ok)"></span>All systems healthy</span> }
+        </p>
+      </div>
+      @if (section() === 'users') {
+        <button type="button" class="btn btn-primary reveal" style="--i:2" ffMagnetic (click)="inviting.set(!inviting())" [attr.aria-expanded]="inviting()">
+          <ff-icon [name]="inviting() ? 'close' : 'plus'" />{{ inviting() ? 'Close' : 'Invite user' }}
+        </button>
+      }
+    </div>
+
+    <nav class="tabs reveal" style="--i:2;align-self:flex-start;max-width:100%" aria-label="Master admin sections">
+      @for (s of sections; track s.id) {
+        <a [routerLink]="['/admin', s.id]" class="tab" [attr.aria-current]="section() === s.id ? 'page' : null"><ff-icon [name]="s.icon" [size]="15" />{{ s.label }}</a>
+      }
+    </nav>
+
+    @if (unavailable(); as why) {
+      <ff-alert kind="warning" title="The admin service isn't connected yet">
+        {{ why }} The screens are ready; the backend endpoints under /api/v1/admin are still to be added.
+      </ff-alert>
+    }
+
+    @if (stats(); as st) {
+      <div class="grid-4">
+        <div class="card stat reveal" style="--i:3" ffSpotlight ffTilt><div class="k"><ff-icon name="users" [size]="16" />Active users</div><div class="v"><span [ffCount]="st.activeUsers">0</span></div>
+          <svg class="spark" viewBox="0 0 90 34" aria-hidden="true"><path pathLength="1" d="M0 28 L15 24 L30 26 L45 16 L60 18 L75 10 L90 6" fill="none" stroke="#ff9a3c" stroke-width="2"/></svg></div>
+        <div class="card stat reveal" style="--i:4" ffSpotlight ffTilt><div class="k"><ff-icon name="building" [size]="16" />Departments</div><div class="v"><span [ffCount]="st.departments">0</span></div>
+          <svg class="spark" viewBox="0 0 90 34" aria-hidden="true"><path pathLength="1" d="M0 20 L30 20 L45 14 L90 14" fill="none" stroke="#8b6cff" stroke-width="2"/></svg></div>
+        <div class="card stat reveal" style="--i:5" ffSpotlight ffTilt><div class="k"><ff-icon name="bolt" [size]="16" />Live workflows</div><div class="v"><span [ffCount]="st.liveWorkflows">0</span></div>
+          <svg class="spark" viewBox="0 0 90 34" aria-hidden="true"><path pathLength="1" d="M0 30 L15 26 L30 22 L45 22 L60 14 L75 12 L90 8" fill="none" stroke="#4fd6ff" stroke-width="2"/></svg></div>
+        <div class="card stat reveal" style="--i:6" ffSpotlight ffTilt><div class="k"><ff-icon name="clock" [size]="16" />Within time limit</div><div class="v"><span [ffCount]="st.withinSla">0</span><small>%</small></div>
+          <svg class="spark" viewBox="0 0 90 34" aria-hidden="true"><path pathLength="1" d="M0 16 L15 12 L30 14 L45 8 L60 10 L75 6 L90 4" fill="none" stroke="#34e0a1" stroke-width="2"/></svg></div>
+      </div>
+    }
+
+    @switch (section()) {
+      @case ('users') {
+        @if (inviting()) {
+          <form class="card card-pad stack invite" style="--gap:14px" (submit)="sendInvite($event)" novalidate aria-labelledby="inv-title">
+            <h2 id="inv-title" class="h2">Invite a user</h2>
+            @if (inviteError()) { <ff-alert kind="error" title="Not sent">{{ inviteError() }}</ff-alert> }
+            <div class="grid-2">
+              <div class="field"><label for="inv-name">Full name</label><input id="inv-name" class="input" autocomplete="off" [value]="invite().name" (input)="setInvite('name', val($event))" /></div>
+              <div class="field"><label for="inv-email">Work email</label><input id="inv-email" class="input" type="email" autocomplete="off" [value]="invite().email" (input)="setInvite('email', val($event))" /></div>
+              <div class="field"><label for="inv-role">Role</label>
+                <select id="inv-role" class="select" [value]="invite().role" (change)="setInvite('role', val($event))">
+                  <option value="PROCESS_OWNER">Process owner</option><option value="APPROVER">Approver</option><option value="PARTICIPANT">Officer</option>
+                  <option value="AUDITOR">Auditor</option><option value="ADMIN">Master admin</option>
+                </select></div>
+              <div class="field"><label for="inv-dept">Department</label><input id="inv-dept" class="input" autocomplete="off" [value]="invite().department" (input)="setInvite('department', val($event))" /></div>
+            </div>
+            <p class="small dim">No password is set here. They get a sign-in link and choose their own.</p>
+            <div class="row"><button type="submit" class="btn btn-primary" [disabled]="saving()"><ff-icon name="send" />Send invitation</button>
+              <button type="button" class="btn btn-text" (click)="inviting.set(false)">Cancel</button></div>
+          </form>
+        }
+        <div class="admin-grid">
+          <section class="card reveal" style="--i:7" aria-labelledby="ppl" ffSpotlight>
+            <div class="card-head">
+              <h2 id="ppl" class="h3">People</h2>
+              <label class="mini-search"><ff-icon name="search" [size]="14" /><span class="sr-only">Search people</span>
+                <input type="search" placeholder="Search people" [value]="query()" (input)="query.set(val($event))" /></label>
+              <div class="segmented" role="group" aria-label="Filter by role" style="margin-left:auto">
+                @for (r of ['ALL', 'PROCESS_OWNER', 'APPROVER', 'ADMIN']; track r) {
+                  <button type="button" [attr.aria-pressed]="roleFilter() === r" (click)="roleFilter.set(r)">{{ r === 'ALL' ? 'All' : roleLabel(r) }}</button>
+                }
+              </div>
+            </div>
+            @if (users(); as list) {
+              <div class="table-wrap">
+                <table class="table">
+                  <caption class="sr-only">People and their access</caption>
+                  <thead><tr><th>Name</th><th>Role</th><th>Department</th><th>Last active</th><th>Access</th></tr></thead>
+                  <tbody>
+                    @for (u of shownUsers(); track u.id; let i = $index) {
+                      <tr [class.off]="!u.active">
+                        <td><div class="who"><span class="av" [style.background]="color(i)" aria-hidden="true">{{ initials(u.name) }}</span>
+                          <div><b>{{ u.name }}</b><small>{{ u.email }}</small></div></div></td>
+                        <td><div class="row" style="--gap:4px">@for (r of u.roles; track r) { <span class="pill" [class]="'pill ' + pill(r)">{{ r === 'ADMIN' ? 'Master admin' : roleLabel(r) }}</span> }</div></td>
+                        <td class="muted">{{ u.department }}</td>
+                        <td class="muted small">{{ u.lastActive ? when(u.lastActive) : 'Never' }}</td>
+                        <td><button type="button" class="switch" role="switch" [attr.aria-checked]="u.active" [attr.aria-label]="'Access for ' + u.name" (click)="toggle(u)"></button></td>
+                      </tr>
+                    } @empty {
+                      <tr><td colspan="5" class="muted" style="text-align:center">No one matches.</td></tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            } @else if (!unavailable()) {
+              <div class="card-body"><div class="skeleton" style="height:220px" role="status" aria-label="Loading people"></div></div>
+            }
+          </section>
+
+          <section class="card card-pad stack reveal" style="--i:8;--gap:4px" aria-labelledby="rl" ffSpotlight>
+            <h2 id="rl" class="h3" style="margin-bottom:8px">Roles & permissions</h2>
+            @for (r of roles(); track r.code) {
+              <div class="role-row" [title]="r.permissions.join(', ')">
+                <span class="pill" [class]="'pill ' + pill(r.code)">{{ r.name }}</span>
+                <span class="bar"><i [style.--w]="r.users / maxRoleUsers()"></i></span><small class="muted">{{ r.users }}</small>
+              </div>
+              <p class="tiny dim perm">{{ r.permissions.join(' · ') }}</p>
+            } @empty {
+              <p class="small muted">No roles loaded.</p>
+            }
+          </section>
+        </div>
+      }
+
+      @case ('departments') {
+        @if (departments(); as list) {
+          <div class="grid-3">
+            @for (d of list; track d.id; let i = $index) {
+              <article class="card dept" [style.--i]="i" ffSpotlight ffTilt>
+                <div class="row" style="--gap:12px"><span class="dic"><ff-icon name="building" [size]="20" /></span>
+                  <div class="grow"><h2 class="h3">{{ d.name }}</h2>@if (d.nameGu) { <p class="small gu" lang="gu" style="color:var(--saffron-2)">{{ d.nameGu }}</p> }</div>
+                  <span class="ring" [style.--p]="d.slaMet" [attr.aria-label]="d.slaMet + '% within time limit'">{{ d.slaMet }}%</span></div>
+                <div class="dstats"><div><b>{{ d.officers }}</b><span>Officers</span></div><div><b>{{ d.liveServices }}</b><span>Live services</span></div></div>
+                <p class="small muted"><ff-icon name="user" [size]="13" /> Head: {{ d.head }}</p>
+              </article>
+            }
+          </div>
+        } @else if (!unavailable()) { <ff-loading label="Loading departments" /> }
+      }
+
+      @case ('policies') {
+        @if (policies(); as list) {
+          <section class="card card-pad stack reveal" style="--gap:6px" aria-label="Policies" ffSpotlight>
+            @for (p of list; track p.key) {
+              <div class="policy">
+                <div class="grow"><b>{{ p.label }}</b><p class="small muted">{{ p.description }}</p></div>
+                @if (isBool(p.value)) {
+                  <button type="button" class="switch" role="switch" [attr.aria-checked]="p.value" [attr.aria-label]="p.label" (click)="setPolicy(p.key, !p.value)"></button>
+                } @else {
+                  <div class="range"><input type="range" [min]="p.min ?? 0" [max]="p.max ?? 100" [value]="p.value" [attr.aria-label]="p.label"
+                    (input)="setPolicy(p.key, num($event))" /><b class="rv">{{ p.value }} {{ p.unit ?? '' }}</b></div>
+                }
+              </div>
+            }
+            <div class="row" style="margin-top:12px">
+              <button type="button" class="btn btn-primary" ffMagnetic [disabled]="!dirty() || saving()" (click)="savePolicyChanges()"><ff-icon name="check" />Save policies</button>
+              @if (dirty()) { <span class="small" style="color:var(--warn)">Unsaved changes</span> }
+            </div>
+          </section>
+        } @else if (!unavailable()) { <ff-loading label="Loading policies" /> }
+      }
+
+      @case ('ai') {
+        @if (ai(); as a) {
+          <div class="admin-grid">
+            <section class="card card-pad stack reveal" style="--gap:6px" aria-label="AI settings" ffSpotlight>
+              <div class="policy"><div class="grow"><b>Model</b><p class="small muted">Used to draft and change workflows.</p></div>
+                <select class="select" style="width:auto" [value]="a.model" (change)="setAi('model', val($event))" aria-label="Model">
+                  <option value="gpt-4.1">gpt-4.1</option><option value="gpt-4.1-mini">gpt-4.1-mini</option></select></div>
+              <div class="policy"><div class="grow"><b>Gujarati descriptions</b><p class="small muted">Accept descriptions and chat in Gujarati.</p></div>
+                <button type="button" class="switch" role="switch" [attr.aria-checked]="a.gujarati" aria-label="Gujarati descriptions" (click)="setAi('gujarati', !a.gujarati)"></button></div>
+              <div class="policy"><div class="grow"><b>Suggest fixes for failed checks</b><p class="small muted">Forge AI offers a fix when a check fails. A person still accepts it.</p></div>
+                <button type="button" class="switch" role="switch" [attr.aria-checked]="a.autoFix" aria-label="Suggest fixes" (click)="setAi('autoFix', !a.autoFix)"></button></div>
+              <div class="policy"><div class="grow"><b>Most steps in one workflow</b><p class="small muted">Longer drafts are refused with a message.</p></div>
+                <div class="range"><input type="range" min="5" max="60" [value]="a.maxSteps" aria-label="Most steps in one workflow" (input)="setAi('maxSteps', num($event))" /><b class="rv">{{ a.maxSteps }}</b></div></div>
+              <div class="row" style="margin-top:12px">
+                <button type="button" class="btn btn-ai" ffMagnetic [disabled]="!dirty() || saving()" (click)="saveAi()"><ff-icon name="check" />Save AI settings</button>
+                @if (dirty()) { <span class="small" style="color:var(--warn)">Unsaved changes</span> }
+              </div>
+            </section>
+            <section class="card card-pad stack reveal" style="--i:1;--gap:12px" aria-labelledby="key" ffSpotlight>
+              <div class="ai-orb"><ff-icon name="ai" [size]="26" /></div>
+              <h2 id="key" class="h3">{{ a.provider }} connection</h2>
+              @if (a.keyConfigured) { <span class="pill pill-ok" style="align-self:flex-start"><ff-icon name="lock" [size]="12" />Key set on the server</span> }
+              @else { <span class="pill pill-warn" style="align-self:flex-start"><ff-icon name="warn" [size]="12" />No key: built-in sample only</span> }
+              <p class="small muted">The API key is set by the server operator as a secret, never in this screen or in code. Without it, FlowForge uses a built-in sample workflow.</p>
+            </section>
+          </div>
+        } @else if (!unavailable()) { <ff-loading label="Loading AI settings" /> }
+      }
+
+      @case ('audit') {
+        @if (audit(); as list) {
+          <section class="card card-pad stack reveal" style="--gap:14px" aria-label="Audit log" ffSpotlight>
+            <label class="mini-search" style="align-self:flex-start"><ff-icon name="search" [size]="14" /><span class="sr-only">Search the audit log</span>
+              <input type="search" placeholder="Search by person, action or workflow" [value]="auditQuery()" (input)="auditQuery.set(val($event))" /></label>
+            <ol class="audit">
+              @for (ev of shownAudit(); track ev; let i = $index) {
+                <li [style.--i]="i"><b>{{ ev.actor }}</b> {{ ev.action }} <b>{{ ev.target }}</b>
+                  @if (ev.detail) { <span class="muted"> · {{ ev.detail }}</span> }<small>{{ when(ev.at) }}</small></li>
+              } @empty { <li class="muted">Nothing matches.</li> }
+            </ol>
+          </section>
+        } @else if (!unavailable()) { <ff-loading label="Loading audit log" /> }
+      }
+    }
+  </div>
+}

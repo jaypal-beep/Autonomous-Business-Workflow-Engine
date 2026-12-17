@@ -1,14 +1,19 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 
+/** Placeholder while a page loads: shimmering blocks in the page's shape. */
 @Component({
   standalone: true,
   selector: 'ff-loading',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { role: 'status', class: 'stack', style: '--gap:14px' },
   template: `
-    <div class="ux4g-d-flex ux4g-jc-center ux4g-p-xl" role="status">
-      <i class="ux4g-spinner-primary-split ux4g-spinner-m" aria-hidden="true"></i>
-      <span class="ux4g-sr-only">{{ label() }}</span>
+    <span class="sr-only">{{ label() }}</span>
+    <div class="skeleton" style="height:22px;width:38%"></div>
+    <div class="skeleton" style="height:14px;width:60%"></div>
+    <div class="grid-3" aria-hidden="true">
+      <div class="skeleton" style="height:96px"></div><div class="skeleton" style="height:96px"></div><div class="skeleton" style="height:96px"></div>
     </div>
+    <div class="skeleton" style="height:220px" aria-hidden="true"></div>
   `,
 })
 export class LoadingComponent {
@@ -20,11 +25,8 @@ export class LoadingComponent {
   standalone: true,
   selector: 'ff-busy',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'ux4g-d-flex ux4g-ai-center ux4g-gap-x-xs', role: 'status' },
-  template: `
-    <i class="ux4g-spinner-primary-split ux4g-spinner-s" aria-hidden="true"></i>
-    <span class="ux4g-body-s-default ux4g-text-neutral-secondary">{{ text() }}</span>
-  `,
+  host: { class: 'row small muted', role: 'status' },
+  template: `<span class="spinner sm" aria-hidden="true"></span>{{ text() }}`,
 })
 export class BusyComponent {
   readonly text = input.required<string>();

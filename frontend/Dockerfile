@@ -1,5 +1,5 @@
 # FlowForge web app: Angular 21 + TypeScript, served by unprivileged nginx (non-root)
-FROM node:22-alpine AS build
+FROM node:20-alpine AS build
 WORKDIR /src
 COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund

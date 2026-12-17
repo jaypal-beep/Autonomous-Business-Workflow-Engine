@@ -1,12 +1,19 @@
 import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { AlertComponent } from '../shared/alert.component';
+import { IconComponent } from '../shared/icon.component';
 
 @Component({
   standalone: true,
   selector: 'ff-not-found',
-  imports: [AlertComponent, RouterLink],
+  imports: [RouterLink, IconComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `<ff-alert kind="info" title="This page doesn't exist">Go back to the <a routerLink="/" class="ux4g-text-link-m">start page</a>.</ff-alert>`,
+  template: `
+    <div class="card empty reveal">
+      <div class="orb"><ff-icon name="search" [size]="26" /></div>
+      <h1 class="h1"><span class="grad">404</span></h1>
+      <p class="muted">This page doesn't exist.</p>
+      <a routerLink="/" class="btn btn-primary btn-sm">Go to the start page</a>
+    </div>
+  `,
 })
 export class NotFoundComponent {}

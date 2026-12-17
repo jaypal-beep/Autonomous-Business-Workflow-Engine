@@ -89,3 +89,27 @@ const dateFmt = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short
 const dateTimeFmt = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 export const fmtDate = (iso: string | null | undefined) => (iso ? dateFmt.format(new Date(iso)) : '-');
 export const fmtDateTime = (iso: string | null | undefined) => (iso ? dateTimeFmt.format(new Date(iso)) : '-');
+
+// ───────── Master admin (backend endpoints to be added; see docs/handoff) ─────────
+export type AdminUser = {
+  id: string; name: string; email: string; roles: string[]; department: string; lastActive: string | null; active: boolean;
+};
+export type Department = { id: string; name: string; nameGu: string | null; head: string; officers: number; liveServices: number; slaMet: number };
+export type RoleRow = { code: string; name: string; users: number; permissions: string[] };
+export type Policy = { key: string; label: string; description: string; value: number | boolean; unit?: string; min?: number; max?: number };
+export type AiSettings = { provider: string; model: string; keyConfigured: boolean; gujarati: boolean; autoFix: boolean; maxSteps: number };
+export type AuditEvent = { at: string; actor: string; action: string; target: string; detail: string | null };
+export type AdminStats = { activeUsers: number; departments: number; liveWorkflows: number; withinSla: number };
+
+const A = '/api/v1/admin';
+export const adminStats = () => api<AdminStats>(`${A}/stats`);
+export const adminUsers = () => api<AdminUser[]>(`${A}/users`);
+export const inviteUser = (u: { name: string; email: string; role: string; department: string }) => post<AdminUser>(`${A}/users`, u);
+export const setUserAccess = (id: string, active: boolean) => post<AdminUser>(`${A}/users/${encodeURIComponent(id)}/access`, { active });
+export const adminRoles = () => api<RoleRow[]>(`${A}/roles`);
+export const adminDepartments = () => api<Department[]>(`${A}/departments`);
+export const adminPolicies = () => api<Policy[]>(`${A}/policies`);
+export const savePolicies = (values: Record<string, number | boolean>) => api<Policy[]>(`${A}/policies`, { method: 'PUT', body: JSON.stringify(values) });
+export const aiSettings = () => api<AiSettings>(`${A}/ai-settings`);
+export const saveAiSettings = (s: Partial<AiSettings>) => api<AiSettings>(`${A}/ai-settings`, { method: 'PUT', body: JSON.stringify(s) });
+export const auditLog = () => api<AuditEvent[]>(`${A}/audit`);

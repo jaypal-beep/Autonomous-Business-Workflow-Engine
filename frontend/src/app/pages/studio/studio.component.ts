@@ -1,91 +1,101 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
 import { map } from 'rxjs';
-import { getLatest, goLive, roleLabel, runTest, submitForApproval, type TestRun, type VersionView } from '../../core/api';
+import { fmtDateTime, getLatest, goLive, roleLabel, runTest, submitForApproval, type TestRun, type VersionView } from '../../core/api';
 import { Session } from '../../core/session';
 import { AlertComponent } from '../../shared/alert.component';
 import { BreadcrumbComponent } from '../../shared/breadcrumb.component';
 import { DecisionFormComponent } from '../../shared/decision-form.component';
-import { DiagramComponent } from '../../shared/diagram.component';
+import { FlowMapComponent } from '../../shared/flow-map.component';
+import { IconComponent } from '../../shared/icon.component';
 import { BusyComponent, LoadingComponent, errorText } from '../../shared/loading.component';
+import { CountDirective, MagneticDirective, SpotlightDirective, confetti, reducedMotion } from '../../shared/motion';
 import { AiTagComponent, StatusTagComponent } from '../../shared/tags.component';
 import { TextareaComponent } from '../../shared/textarea.component';
 import { ChatPanelComponent } from './chat-panel.component';
 import { HistoryComponent } from './history.component';
 import { TestRunComponent } from './test-run.component';
 
-const LIFECYCLE = ['Draft', 'Checked', 'Tested', 'Approved', 'Live'];
-const STAGE: Record<string, number> = { DRAFT: 0, CHECKED: 1, RETURNED: 1, TESTED: 2, PENDING_APPROVAL: 2, APPROVED: 3, LIVE: 4 };
-const TYPE_LABEL: Record<string, string> = { start: 'Start', end: 'End', userTask: 'Task', serviceTask: 'Automatic', decision: 'Decision' };
+const LIFECYCLE = ['Drafted', 'Checked', 'Tested', 'In review', 'Approved', 'Live'];
+const STAGE: Record<string, number> = { DRAFT: 0, CHECKED: 1, RETURNED: 1, TESTED: 2, PENDING_APPROVAL: 3, APPROVED: 4, LIVE: 5 };
+const TYPE: Record<string, { label: string; icon: string }> = {
+  start: { label: 'Start', icon: 'play' }, end: { label: 'End', icon: 'check' }, userTask: { label: 'Task', icon: 'user' },
+  serviceTask: { label: 'Automatic', icon: 'bolt' }, decision: { label: 'Decision', icon: 'flows' },
+};
+const FORGE_LINES = ['Reading the description…', 'Finding the roles…', 'Adding the rules…', 'Checking every path can finish…', 'Drawing the map…'];
 type TabId = 'diagram' | 'steps' | 'checks' | 'test' | 'history';
 
 @Component({
   standalone: true,
   selector: 'ff-studio',
   imports: [
-    AlertComponent, BreadcrumbComponent, DecisionFormComponent, DiagramComponent, BusyComponent, LoadingComponent,
-    AiTagComponent, StatusTagComponent, TextareaComponent, ChatPanelComponent, HistoryComponent, TestRunComponent,
+    AlertComponent, BreadcrumbComponent, DecisionFormComponent, FlowMapComponent, IconComponent, BusyComponent, LoadingComponent,
+    CountDirective, MagneticDirective, SpotlightDirective, AiTagComponent, StatusTagComponent, TextareaComponent,
+    ChatPanelComponent, HistoryComponent, TestRunComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './studio.component.html',
+  styleUrl: './studio.component.css',
 })
 export class StudioComponent {
   protected readonly session = inject(Session);
   private readonly key = toSignal(inject(ActivatedRoute).paramMap.pipe(map((p) => p.get('key') ?? '')), { initialValue: '' });
+  private readonly map = viewChild(FlowMapComponent);
 
   protected readonly v = signal<VersionView | null>(null);
   protected readonly loadError = signal<string | null>(null);
   protected readonly tab = signal<TabId>('diagram');
   protected readonly busy = signal<string | null>(null);
   protected readonly actionError = signal<string | null>(null);
-  protected readonly notice = signal<string | null>(null);
   protected readonly testRun = signal<TestRun | null>(null);
   protected readonly submitting = signal(false);
   protected readonly comment = signal('');
+  protected readonly forging = signal<string | null>(null);
   protected readonly lifecycle = LIFECYCLE;
-  protected readonly typeLabel = TYPE_LABEL;
+  protected readonly type = TYPE;
   protected readonly roleLabel = roleLabel;
+  protected readonly when = fmtDateTime;
 
   protected readonly errors = computed(() => this.v()?.issues.filter((i) => i.severity === 'ERROR') ?? []);
   protected readonly warnings = computed(() => this.v()?.issues.filter((i) => i.severity === 'WARNING') ?? []);
   protected readonly stage = computed(() => STAGE[this.v()?.status ?? 'DRAFT'] ?? 0);
-  protected readonly hasGu = computed(() => this.v()?.model.steps.some((s) => s.name_gu) ?? false);
   protected readonly owner = computed(() => this.session.isOwner());
   protected readonly canTest = computed(() => {
     const v = this.v();
     return !!v && this.owner() && this.errors().length === 0 && ['CHECKED', 'TESTED', 'RETURNED'].includes(v.status);
   });
-  /** Testing belongs to versions still being prepared; once sent, approved or live, the button goes away. */
-  protected readonly testable = computed(() => ['DRAFT', 'CHECKED', 'TESTED', 'RETURNED'].includes(this.v()?.status ?? ''));
-  protected readonly testHint = computed(() =>
-    this.errors().length ? 'Fix the problems in Checks first.' : 'Sends sample applications through every route.');
-  protected readonly chatLock = computed(() => {
-    const v = this.v();
-    if (!v) return null;
-    if (v.status === 'PENDING_APPROVAL') return 'This version is waiting for approval. Wait for the decision, or ask the approver to return it.';
-    return null;
+  protected readonly testable = computed(() => ['DRAFT', 'CHECKED', 'RETURNED'].includes(this.v()?.status ?? ''));
+  protected readonly chatLock = computed(() =>
+    this.v()?.status === 'PENDING_APPROVAL' ? 'This version is waiting for approval. Wait for the decision, or ask the approver to return it.' : null);
+  protected readonly stats = computed(() => {
+    const steps = this.v()?.model.steps ?? [];
+    const work = steps.filter((s) => s.type === 'userTask' || s.type === 'serviceTask');
+    return {
+      steps: work.length,
+      days: work.reduce((a, s) => a + (s.sla_days ?? 0), 0),
+      roles: new Set(work.map((s) => s.role).filter(Boolean)).size,
+      problems: this.errors().length,
+    };
   });
   protected readonly tabs = computed(() => {
     const v = this.v();
     return [
-      { id: 'diagram' as TabId, label: 'Diagram' },
-      { id: 'steps' as TabId, label: `Steps (${v?.model.steps.length ?? 0})` },
-      { id: 'checks' as TabId, label: `Checks${v?.issues.length ? ` (${v.issues.length})` : ''}` },
+      { id: 'diagram' as TabId, label: 'Map' },
+      { id: 'steps' as TabId, label: `Steps · ${v?.model.steps.length ?? 0}` },
+      { id: 'checks' as TabId, label: `Checks${v?.issues.length ? ' · ' + v.issues.length : ''}` },
       { id: 'test' as TabId, label: 'Test run' },
       { id: 'history' as TabId, label: 'History' },
     ];
   });
 
   constructor() {
-    // Load on open and whenever the route moves to another workflow.
     effect(() => {
       const key = this.key();
       if (!key) return;
       untracked(() => {
         this.v.set(null);
         this.loadError.set(null);
-        this.notice.set(null);
         this.tab.set('diagram');
         const created = this.session.created();
         if (created?.processKey === key) {
@@ -95,7 +105,7 @@ export class StudioComponent {
           this.load();
         }
       });
-    });
+    }, { allowSignalWrites: true });
   }
 
   private async load() {
@@ -111,31 +121,41 @@ export class StudioComponent {
     this.testRun.set(v.testRun ?? null);
   }
 
-  protected onChanged(v: VersionView) {
-    this.show(v);
-    const changes = v.changes ?? [];
-    this.notice.set(changes.length ? `Version ${v.version}: ${changes.map((c) => c.text).join('; ')}.` : `Version ${v.version} saved. Nothing else changed.`);
+  /** Play the forge animation, then draw the map again. */
+  protected async forge() {
+    this.tab.set('diagram');
+    const rm = reducedMotion();
+    for (const line of FORGE_LINES) {
+      this.forging.set(line);
+      await new Promise((r) => setTimeout(r, rm ? 0 : 420));
+    }
+    this.forging.set(null);
+    this.map()?.replay();
   }
 
-  protected selectTab(id: TabId) {
-    this.tab.set(id);
-    document.getElementById(`tab-${id}`)?.focus();
+  protected onChanged(v: VersionView) {
+    this.show(v);
+    this.tab.set('diagram');
+    queueMicrotask(() => this.map()?.replay());
+    const changes = v.changes ?? [];
+    this.session.show({ title: `Version ${v.version} saved`, text: changes.length ? changes.map((c) => c.text).join('; ') : 'Nothing else changed.' });
   }
 
   protected onTabKey(e: KeyboardEvent, i: number) {
     const t = this.tabs();
     const n = e.key === 'ArrowRight' ? (i + 1) % t.length : e.key === 'ArrowLeft' ? (i + t.length - 1) % t.length : -1;
-    if (n >= 0) this.selectTab(t[n].id);
+    if (n < 0) return;
+    this.tab.set(t[n].id);
+    document.getElementById(`tab-${t[n].id}`)?.focus();
   }
 
-  private async act(name: string, work: () => Promise<string>) {
+  private async act(name: string, work: () => Promise<void>) {
     this.busy.set(name);
     this.actionError.set(null);
-    this.notice.set(null);
     try {
-      const done = await work();
+      await work();
       await this.load();
-      this.notice.set(done);
+      this.session.refreshCounts();
     } catch (e) {
       this.actionError.set(errorText(e));
     } finally {
@@ -147,8 +167,13 @@ export class StudioComponent {
     if (!this.canTest()) return;
     this.act('test', async () => {
       const r = await runTest(this.key());
-      this.tab.set('test');
-      return r.status === 'PASSED' ? 'Test passed. You can now send this version for approval.' : 'Test failed. See the Test run tab for where applications got stuck.';
+      this.tab.set('diagram');
+      const main = r.cases.find((c) => c.passed) ?? r.cases[0];
+      if (main) await this.map()?.runToken(main.path.map((p) => p.stepId));
+      const ok = r.cases.filter((c) => c.passed).length;
+      this.session.show(r.status === 'PASSED'
+        ? { title: `${ok} of ${r.cases.length} test cases passed`, text: 'Every path reaches an end. You can send it for approval.' }
+        : { title: 'Test failed', text: 'See the Test run tab for where applications got stuck.', bad: true });
     });
   }
 
@@ -158,18 +183,25 @@ export class StudioComponent {
       await submitForApproval(this.key(), this.comment().trim());
       this.submitting.set(false);
       this.comment.set('');
-      return 'Sent for approval. An approver other than you will review it.';
+      this.session.show({ title: 'Sent for approval', text: 'An approver other than you will review it.' });
     });
   }
 
-  protected live() {
+  protected live(e: MouseEvent) {
+    const b = (e.currentTarget as HTMLElement).getBoundingClientRect();
     this.act('live', async () => {
       const r = await goLive(this.key());
-      return `Version ${r.version} is live. New applications use it; applications already running finish on their own version.`;
+      confetti(b.left + b.width / 2, b.top);
+      this.session.show({ title: `Version ${r.version} is live`, text: 'Citizens can apply now. Running applications finish on their own version.' });
     });
   }
 
   protected decided(approved: boolean) {
-    this.load().then(() => this.notice.set(approved ? 'Approved. The process owner can now make it live.' : 'Returned to the process owner with your comment.'));
+    this.load().then(() => {
+      this.session.refreshCounts();
+      this.session.show(approved
+        ? { title: 'Approved', text: 'The process owner can now make it live.' }
+        : { title: 'Returned', text: 'Sent back to the process owner with your comment.' });
+    });
   }
 }

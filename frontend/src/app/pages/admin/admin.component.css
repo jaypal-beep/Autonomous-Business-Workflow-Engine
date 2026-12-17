@@ -1,0 +1,46 @@
+.tabs a.tab { display: inline-flex; align-items: center; gap: 7px; padding: 7px 14px; font-size: 12.5px; color: var(--muted); border-radius: 9px; text-decoration: none; white-space: nowrap; transition: color .3s, background .3s; }
+.tabs a.tab:hover { color: var(--text); }
+.tabs a.tab[aria-current=page] { color: var(--text); background: var(--panel-3); box-shadow: inset 0 0 0 1px var(--line-2); }
+:host-context(html[data-theme=light]) .tabs a.tab[aria-current=page] { background: #fff; box-shadow: 0 2px 8px rgba(20, 30, 80, .12); }
+
+.admin-grid { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 20px; align-items: start; }
+@media (max-width: 1180px) { .admin-grid { grid-template-columns: minmax(0, 1fr); } }
+.invite { animation: ff-pop .5s var(--spring); border-color: rgba(255, 154, 60, .35); }
+
+.mini-search { display: flex; align-items: center; gap: 8px; padding: 0 12px; border-radius: 11px; border: 1px solid var(--line); background: var(--panel-2); color: var(--dim); }
+.mini-search:focus-within { border-color: var(--saffron); box-shadow: 0 0 0 4px var(--glow-saffron); }
+.mini-search input { border: 0; background: none; outline: none; color: var(--text); padding: 8px 0; min-width: 180px; }
+
+.who { display: flex; align-items: center; gap: 10px; }
+.who small { display: block; color: var(--dim); font-size: 11.5px; }
+.av { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font: 700 11px var(--f-display); color: #0a0f2a; flex: none; }
+tr.off td { opacity: .55; }
+
+.role-row { display: flex; align-items: center; gap: 12px; padding-top: 10px; }
+.perm { padding: 2px 0 10px; border-bottom: 1px dashed var(--line); }
+.bar { flex: 1; height: 6px; border-radius: 6px; background: var(--panel-3); overflow: hidden; }
+.bar i { display: block; height: 100%; border-radius: 6px; background: linear-gradient(90deg, var(--violet), var(--saffron)); transform-origin: left;
+  transform: scaleX(0); animation: grow 1.2s var(--ease) .3s forwards; }
+@keyframes grow { to { transform: scaleX(var(--w)); } }
+
+.dept { padding: 20px; display: flex; flex-direction: column; gap: 14px; opacity: 0; animation: ff-up .7s var(--ease) forwards; animation-delay: calc(var(--i) * 70ms); }
+.dic { width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; color: #fff; flex: none; background: linear-gradient(135deg, #8b6cff, #4a3bd6); }
+.ring { --p: 0; width: 54px; height: 54px; border-radius: 50%; display: grid; place-items: center; font: 700 12px var(--f-display); flex: none;
+  background: radial-gradient(closest-side, var(--panel-solid) 74%, transparent 76% 100%), conic-gradient(var(--ok) calc(var(--p) * 1%), var(--line) 0); }
+.dstats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.dstats div { padding: 10px 12px; border-radius: 12px; background: var(--panel-2); }
+.dstats b { display: block; font: 800 22px var(--f-display); }
+.dstats span { font-size: 11.5px; color: var(--dim); }
+
+.policy { display: flex; align-items: center; gap: 20px; padding: 14px 4px; border-bottom: 1px dashed var(--line); flex-wrap: wrap; }
+.policy:last-of-type { border-bottom: 0; }
+.range { display: flex; align-items: center; gap: 12px; width: min(280px, 100%); }
+.rv { min-width: 70px; text-align: right; font-family: var(--f-display); }
+.ai-orb { width: 56px; height: 56px; border-radius: 18px; display: grid; place-items: center; color: #fff; background: linear-gradient(135deg, #8b6cff, #4a3bd6); box-shadow: 0 0 30px rgba(139, 108, 255, .6); }
+
+.audit { list-style: none; padding: 0 0 0 22px; position: relative; display: flex; flex-direction: column; gap: 4px; }
+.audit::before { content: ""; position: absolute; left: 6px; top: 8px; bottom: 8px; width: 2px; border-radius: 2px; background: linear-gradient(var(--saffron), var(--violet), transparent); }
+.audit li { position: relative; padding: 8px 10px; border-radius: 12px; font-size: 13.5px; opacity: 0; animation: ff-up .5s var(--ease) forwards; animation-delay: calc(min(var(--i), 12) * 40ms); transition: background .3s; }
+.audit li:hover { background: var(--panel-2); }
+.audit li::before { content: ""; position: absolute; left: -21px; top: 13px; width: 10px; height: 10px; border-radius: 50%; background: var(--bg); border: 2px solid var(--saffron); }
+.audit small { display: block; color: var(--dim); font-size: 11.5px; }

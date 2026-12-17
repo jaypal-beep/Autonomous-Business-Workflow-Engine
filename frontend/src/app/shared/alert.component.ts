@@ -1,26 +1,28 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { IconComponent } from './icon.component';
 
 type Kind = 'info' | 'success' | 'warning' | 'error';
-const ICON: Record<Kind, string> = { info: 'info', success: 'check_circle', warning: 'warning', error: 'error' };
+const LOOK: Record<Kind, { cls: string; icon: string }> = {
+  info: { cls: 'alert-info', icon: 'info' },
+  success: { cls: 'alert-ok', icon: 'approve' },
+  warning: { cls: 'alert-warn', icon: 'warn' },
+  error: { cls: 'alert-bad', icon: 'error' },
+};
 
-/**
- * Inline alert. The UX4G Alert contract shows only toast examples; this follows the grid areas in the shipped
- * alert.css (icon · title · message), with the host element as the alert itself. Logged as a docs gap.
- */
+/** Inline message. The host is the alert itself; errors are announced at once (role=alert). */
 @Component({
   standalone: true,
   selector: 'ff-alert',
+  imports: [IconComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { '[class]': 'cls()', '[attr.role]': "kind() === 'error' ? 'alert' : 'status'" },
+  host: { '[class]': "'alert ' + look().cls", '[attr.role]': "kind() === 'error' ? 'alert' : 'status'" },
   template: `
-    <span class="ux4g-icon-outlined ux4g-alert-icon" aria-hidden="true">{{ icon() }}</span>
-    <p class="ux4g-alert-title ux4g-label-l-strong">{{ title() }}</p>
-    <div class="ux4g-alert-message"><ng-content /></div>
+    <ff-icon [name]="look().icon" [size]="20" />
+    <div class="grow"><b>{{ title() }}</b><div><ng-content /></div></div>
   `,
 })
 export class AlertComponent {
   readonly kind = input<Kind>('info');
   readonly title = input.required<string>();
-  protected readonly icon = computed(() => ICON[this.kind()]);
-  protected readonly cls = computed(() => `ux4g-context-alert ux4g-alert-${this.kind()}`);
+  protected readonly look = computed(() => LOOK[this.kind()]);
 }

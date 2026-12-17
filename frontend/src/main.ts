@@ -1,6 +1,4 @@
 import 'zone.js';
-// UX4G documented runtime (dropdowns, counters), then the app. Styles are listed in angular.json.
-import 'ux4g-web-components/design-system';
 import { bootstrapApplication } from '@angular/platform-browser';
 import { AppComponent } from './app/app.component';
 import { appConfig } from './app/app.config';

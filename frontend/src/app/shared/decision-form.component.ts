@@ -1,29 +1,31 @@
 import { ChangeDetectionStrategy, Component, input, output, signal, viewChild } from '@angular/core';
 import { decide } from '../core/api';
 import { AlertComponent } from './alert.component';
+import { IconComponent } from './icon.component';
 import { errorText } from './loading.component';
+import { MagneticDirective } from './motion';
 import { TextareaComponent } from './textarea.component';
 
 /** Approve or return a submitted version (maker-checker, FR-007). A return needs a reason. */
 @Component({
   standalone: true,
   selector: 'ff-decision-form',
-  imports: [AlertComponent, TextareaComponent],
+  imports: [AlertComponent, IconComponent, MagneticDirective, TextareaComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { class: 'stack', style: '--gap:14px' },
   template: `
-    <div class="ux4g-d-flex ux4g-flex-column ux4g-gap-y-s">
-      @if (error()) { <ff-alert kind="error" title="Not recorded">{{ error() }}</ff-alert> }
-      <ff-textarea #field [fieldId]="'decision-' + approvalId()" label="Comment" [(value)]="comment" [max]="1000" [rows]="2"
-        [disabled]="busy()" help="Optional when approving. When returning, say what needs to change."
-        [error]="needReason() ? 'Say what needs to change, so the owner can fix it.' : null" />
-      <div class="ux4g-d-flex ux4g-gap-x-s ux4g-flex-wrap">
-        <button type="button" class="ux4g-btn ux4g-btn-primary ux4g-btn-m" [disabled]="busy()" (click)="send(true)">
-          <span class="ux4g-icon-outlined" aria-hidden="true">verified</span>Approve
-        </button>
-        <button type="button" class="ux4g-btn ux4g-btn-outline-primary ux4g-btn-m" [disabled]="busy()" (click)="send(false)">
-          <span class="ux4g-icon-outlined" aria-hidden="true">undo</span>Return for changes
-        </button>
-      </div>
+    @if (error()) { <ff-alert kind="error" title="Not recorded">{{ error() }}</ff-alert> }
+    <ff-textarea #field [fieldId]="'decision-' + approvalId()" label="Comment" [(value)]="comment" [max]="1000" [rows]="2"
+      [disabled]="busy()" help="Optional when approving. When returning, say what needs to change."
+      [error]="needReason() ? 'Say what needs to change, so the owner can fix it.' : null" />
+    <div class="row">
+      <button type="button" class="btn btn-ok" ffMagnetic [disabled]="busy()" (click)="send(true)">
+        <ff-icon name="approve" />Approve
+      </button>
+      <button type="button" class="btn btn-ghost" [disabled]="busy()" (click)="send(false)">
+        <ff-icon name="undo" />Return for changes
+      </button>
+      @if (busy()) { <span class="spinner sm" role="status" aria-label="Saving"></span> }
     </div>
   `,
 })

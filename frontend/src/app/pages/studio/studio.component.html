@@ -1,6 +1,6 @@
 @if (loadError()) {
   <ff-alert kind="error" title="This workflow couldn't be opened">{{ loadError() }}</ff-alert>
-} @else if (v(); as v) {
+} @else { @if (v(); as v) {
   <div class="ux4g-d-flex ux4g-flex-column ux4g-gap-y-l">
     <ff-breadcrumb [items]="[{ label: 'Workflows', link: '/workflows' }, { label: v.processName }, { label: 'Version ' + v.version }]" />
 
@@ -183,4 +183,4 @@
   </div>
 } @else {
   <ff-loading label="Loading workflow" />
-}
+} }

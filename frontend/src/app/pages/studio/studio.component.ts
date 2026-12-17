@@ -21,6 +21,7 @@ const TYPE_LABEL: Record<string, string> = { start: 'Start', end: 'End', userTas
 type TabId = 'diagram' | 'steps' | 'checks' | 'test' | 'history';
 
 @Component({
+  standalone: true,
   selector: 'ff-studio',
   imports: [
     AlertComponent, BreadcrumbComponent, DecisionFormComponent, DiagramComponent, BusyComponent, LoadingComponent,

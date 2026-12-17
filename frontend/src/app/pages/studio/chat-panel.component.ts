@@ -8,6 +8,7 @@ const EXAMPLES = ['Add a fire NOC step for shops over 500 sq ft, 3 days, fire of
 
 /** Change the workflow by chat (FR-005). Each request makes a new, re-checked version; nothing is edited in place. */
 @Component({
+  standalone: true,
   selector: 'ff-chat-panel',
   imports: [AlertComponent, BusyComponent, TextareaComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,

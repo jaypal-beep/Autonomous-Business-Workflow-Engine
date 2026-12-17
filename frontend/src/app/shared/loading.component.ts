@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 
 @Component({
+  standalone: true,
   selector: 'ff-loading',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -16,6 +17,7 @@ export class LoadingComponent {
 
 /** Small inline "working…" line next to a button. */
 @Component({
+  standalone: true,
   selector: 'ff-busy',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'ux4g-d-flex ux4g-ai-center ux4g-gap-x-xs', role: 'status' },

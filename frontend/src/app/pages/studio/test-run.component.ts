@@ -5,6 +5,7 @@ import { TagComponent } from '../../shared/tags.component';
 
 /** Result of a test run: one row per sample application, with the route it took. */
 @Component({
+  standalone: true,
   selector: 'ff-test-run',
   imports: [AlertComponent, TagComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,

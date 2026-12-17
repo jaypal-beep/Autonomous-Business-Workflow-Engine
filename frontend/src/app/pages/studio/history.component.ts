@@ -8,6 +8,7 @@ const CAUSE: Record<string, string> = { GENERATE: 'Drafted by AI', CHAT: 'Change
 
 /** Every version is kept. Restoring copies an old version into a new one, so nothing is ever lost. */
 @Component({
+  standalone: true,
   selector: 'ff-history',
   imports: [AlertComponent, LoadingComponent, StatusTagComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,

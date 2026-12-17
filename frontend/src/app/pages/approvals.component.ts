@@ -9,6 +9,7 @@ import { TagComponent } from '../shared/tags.component';
 
 /** Approver's queue (FR-007). The decision is recorded with the approver's name; makers can't approve their own work. */
 @Component({
+  standalone: true,
   selector: 'ff-approvals',
   imports: [RouterLink, AlertComponent, DecisionFormComponent, LoadingComponent, TagComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,

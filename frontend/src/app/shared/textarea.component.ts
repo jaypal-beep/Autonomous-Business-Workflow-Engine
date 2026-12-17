@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, ElementRef, input, model, viewChild
 
 /** UX4G textarea with counter and helper line. */
 @Component({
+  standalone: true,
   selector: 'ff-textarea',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `

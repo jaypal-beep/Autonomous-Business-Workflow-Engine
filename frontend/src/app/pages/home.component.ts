@@ -5,6 +5,7 @@ import { LoadingComponent } from '../shared/loading.component';
 
 /** Role-based landing: staff start at Workflows; applicants and officers at Services and their tasks. */
 @Component({
+  standalone: true,
   selector: 'ff-home',
   imports: [LoadingComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,

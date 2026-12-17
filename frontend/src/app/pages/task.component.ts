@@ -8,6 +8,7 @@ import { BusyComponent, LoadingComponent, errorText } from '../shared/loading.co
 
 /** One task: what the application says so far, and the form this step needs (generated from the workflow). */
 @Component({
+  standalone: true,
   selector: 'ff-task',
   imports: [AlertComponent, BreadcrumbComponent, BusyComponent, LoadingComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -16,7 +17,7 @@ import { BusyComponent, LoadingComponent, errorText } from '../shared/loading.co
       <ff-breadcrumb [items]="[{ label: 'My tasks', link: '/tasks' }, { label: detail()?.task?.name ?? 'Task' }]" />
       @if (loadError()) {
         <ff-alert kind="error" title="This task couldn't be opened">{{ loadError() }}</ff-alert>
-      } @else if (detail(); as d) {
+      } @else { @if (detail(); as d) {
         <div>
           <h1 class="ux4g-heading-l-strong">{{ d.task.name }}</h1>
           <p class="ux4g-body-m-default ux4g-text-neutral-secondary">
@@ -87,7 +88,7 @@ import { BusyComponent, LoadingComponent, errorText } from '../shared/loading.co
         </form>
       } @else {
         <ff-loading label="Loading task" />
-      }
+      } }
     </div>
   `,
 })

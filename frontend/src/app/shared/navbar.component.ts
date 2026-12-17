@@ -11,6 +11,7 @@ const ROLE_LABEL: Record<string, string> = {
 
 // Structure per UX4G Navbar contract (container › wrap › brand · desktop · mobile).
 @Component({
+  standalone: true,
   selector: 'ff-navbar',
   imports: [RouterLink, RouterLinkActive],
   changeDetection: ChangeDetectionStrategy.OnPush,

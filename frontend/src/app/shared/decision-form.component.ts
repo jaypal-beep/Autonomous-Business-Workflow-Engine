@@ -6,6 +6,7 @@ import { TextareaComponent } from './textarea.component';
 
 /** Approve or return a submitted version (maker-checker, FR-007). A return needs a reason. */
 @Component({
+  standalone: true,
   selector: 'ff-decision-form',
   imports: [AlertComponent, TextareaComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,

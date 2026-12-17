@@ -14,6 +14,7 @@ const STATUS: Record<string, { cls: string; icon: string; label: string }> = {
 };
 
 @Component({
+  standalone: true,
   selector: 'ff-status-tag',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '[class]': "s().cls + ' ux4g-tag-s'" },
@@ -26,6 +27,7 @@ export class StatusTagComponent {
 
 /** "AI draft" marker. UX4G has no tertiary tag variant, so the violet comes from the tertiary icon colour. */
 @Component({
+  standalone: true,
   selector: 'ff-ai-tag',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'ux4g-tag-tonal-neutral ux4g-tag-s' },
@@ -35,6 +37,7 @@ export class AiTagComponent {}
 
 /** Small tag with an explicit look, for results and due dates. */
 @Component({
+  standalone: true,
   selector: 'ff-tag',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '[class]': "look() + ' ux4g-tag-s'" },

@@ -7,6 +7,7 @@ import { TagComponent } from '../shared/tags.component';
 
 /** Live services anyone signed in can apply for (FR-009), and where each of the user's applications is now. */
 @Component({
+  standalone: true,
   selector: 'ff-services',
   imports: [RouterLink, AlertComponent, BusyComponent, LoadingComponent, TagComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,

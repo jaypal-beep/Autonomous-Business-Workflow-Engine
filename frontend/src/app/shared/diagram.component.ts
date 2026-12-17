@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, ElementRef, afterRenderEffect, input, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, afterNextRender, effect, input, signal, viewChild } from '@angular/core';
 
 type Canvas = { resized: () => void; zoom: { (z: 'fit-viewport', c: 'auto'): void; (): number; (z: number): void } };
 
@@ -10,6 +10,7 @@ const noWheel = { zoomScroll: ['value', { toggle() {}, scroll() {}, stepZoom() {
 
 /** Read-only BPMN diagram (bpmn-js, loaded on first use). */
 @Component({
+  standalone: true,
   selector: 'ff-diagram',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -40,9 +41,12 @@ export class DiagramComponent {
   protected readonly error = signal<string | null>(null);
   private readonly container = viewChild.required<ElementRef<HTMLDivElement>>('canvas');
   private canvas: Canvas | null = null;
+  private readonly rendered = signal(false);
 
   constructor() {
-    afterRenderEffect((onCleanup) => {
+    afterNextRender(() => this.rendered.set(true));
+    effect((onCleanup) => {
+      if (!this.rendered()) return;
       const xml = this.xml();
       this.themeKey();
       const el = this.container().nativeElement;

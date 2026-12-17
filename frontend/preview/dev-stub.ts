@@ -3,7 +3,7 @@
 // machine without Keycloak/PostgreSQL. Pick a role with ?as=owner|approver|clerk|applicant before the #.
 import type { TaskItem } from '../src/app/core/api';
 import { keycloak } from '../src/app/core/auth';
-import fixture from './fixture-trade-licence.json';
+import fixture from '../preview/fixture-trade-licence.json';
 
 type Json = Record<string, unknown>;
 

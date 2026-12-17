@@ -8,6 +8,7 @@ const ICON: Record<Kind, string> = { info: 'info', success: 'check_circle', warn
  * alert.css (icon · title · message), with the host element as the alert itself. Logged as a docs gap.
  */
 @Component({
+  standalone: true,
   selector: 'ff-alert',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '[class]': 'cls()', '[attr.role]': "kind() === 'error' ? 'alert' : 'status'" },

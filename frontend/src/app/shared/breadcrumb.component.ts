@@ -5,6 +5,7 @@ export type Crumb = { label: string; link?: string };
 
 // UX4G Breadcrumb contract: nav › ol.list › li.item › a.link, current page as text with aria-current.
 @Component({
+  standalone: true,
   selector: 'ff-breadcrumb',
   imports: [RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,

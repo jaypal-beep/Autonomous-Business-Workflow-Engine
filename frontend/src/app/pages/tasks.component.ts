@@ -8,6 +8,7 @@ import { TagComponent } from '../shared/tags.component';
 
 /** Task inbox (FR-010): the user's own steps plus open steps for their teams, newest first. */
 @Component({
+  standalone: true,
   selector: 'ff-tasks',
   imports: [RouterLink, AlertComponent, LoadingComponent, TagComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,

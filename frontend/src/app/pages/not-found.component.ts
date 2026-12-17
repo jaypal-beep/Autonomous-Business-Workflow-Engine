@@ -3,6 +3,7 @@ import { RouterLink } from '@angular/router';
 import { AlertComponent } from '../shared/alert.component';
 
 @Component({
+  standalone: true,
   selector: 'ff-not-found',
   imports: [AlertComponent, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,

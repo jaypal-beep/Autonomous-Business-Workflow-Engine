@@ -13,6 +13,7 @@ const EXAMPLE = 'Trade licence: the applicant applies online with shop details, 
   + 'The health inspector inspects the site within 3 days. The section officer approves the licence and fee.';
 
 @Component({
+  standalone: true,
   selector: 'ff-new-workflow',
   imports: [AlertComponent, BreadcrumbComponent, BusyComponent, TextareaComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,

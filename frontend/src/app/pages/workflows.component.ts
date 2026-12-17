@@ -9,6 +9,7 @@ import { StatusTagComponent } from '../shared/tags.component';
 const COMPONENTS: [string, string][] = [['database', 'Database'], ['workflowEngine', 'Workflow engine'], ['aiService', 'AI assistant']];
 
 @Component({
+  standalone: true,
   selector: 'ff-workflows',
   imports: [NgTemplateOutlet, RouterLink, LoadingComponent, StatusTagComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,

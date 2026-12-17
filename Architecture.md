@@ -104,16 +104,20 @@ Hackethon_2.0/
 │   ├── ai-service/                # FastAPI
 │   │   ├── app/  main.py · llm.py · models.py · templates.py
 │   │   └── tests/
-│   └── workflow-service/          # ASP.NET Core 10
-│       ├── src/FlowForge.Workflow/
-│       │   ├── Model/     ProcessModel, ModelValidator, Conditions, BpmnGenerator, ModelDiff, TestCases, FormResolver
-│       │   ├── Engine/    Executor (runs a Process Model), Simulator (test runs, in memory)
-│       │   ├── Services/  VersionService, LifecycleService, ApplicationService
-│       │   ├── Api/       Endpoints, Auth (Keycloak JWT), Errors
-│       │   ├── Ai/        AiClient
-│       │   └── Data/      Db helpers, migrator, Sql/001_core.sql · 002_runtime.sql
-│       └── tests/FlowForge.Workflow.Tests/   xunit, run inside `docker build`
-├── frontend/                      # Angular 21
+│   └── workflow-service/          # ASP.NET Core 10 Web API (controllers)
+│       ├── FlowForge.sln
+│       ├── src/FlowForge.Api/
+│       │   ├── Controllers/  Processes, Approvals, CitizenServices, Applications, Tasks, Me, Status
+│       │   ├── Contracts/    request bodies
+│       │   ├── Common/       Auth (Keycloak JWT), AppRoles, Input checks, Errors + error middleware
+│       │   ├── Model/        ProcessModel, ModelValidator, Conditions, BpmnGenerator, ModelDiff, TestCases, FormResolver
+│       │   ├── Engine/       Executor (runs a Process Model), Simulator (test runs, in memory)
+│       │   ├── Services/     VersionService, LifecycleService, ApplicationService
+│       │   ├── Ai/           AiClient
+│       │   ├── Data/         Db helpers, migrator, Sql/001_core.sql · 002_runtime.sql
+│       │   └── Program.cs · appsettings*.json · FlowForge.Api.http
+│       └── tests/FlowForge.Api.Tests/   xunit, run inside `docker build`
+├── frontend/                      # Angular 17.3
 │   ├── Dockerfile · nginx.conf · angular.json · proxy.conf.json
 │   ├── src/app/  core/ (api, auth, session, theme) · shared/ (UX4G components, diagram) · pages/
 │   └── preview/  dev-only API stub + fixture (`npm run preview`)

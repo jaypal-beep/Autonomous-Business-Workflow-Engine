@@ -33,3 +33,7 @@ out-tsc/
 # Organiser's brief (not ours to republish)
 usecase.pdf
 Documentation/00-UseCase-Brief-UC05.pdf
+
+# Visual Studio local state
+.vs/
+*.user

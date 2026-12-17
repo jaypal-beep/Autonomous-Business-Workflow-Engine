@@ -44,7 +44,7 @@ Then open http://localhost:8088.
 
 ## Develop without Docker
 
-* Backend: `cd backend/workflow-service && dotnet test tests/FlowForge.Workflow.Tests` (needs the .NET 10 SDK; running the API needs PostgreSQL and Keycloak)
+* Backend: `cd backend/workflow-service && dotnet test tests/FlowForge.Api.Tests` (needs the .NET 10 SDK; running the API needs PostgreSQL and Keycloak)
 * AI service: `cd backend/ai-service && pip install -r requirements-dev.txt && pytest`
 * Frontend: `cd frontend && npm install && npm start` (proxies `/api` and `/auth` like nginx)
 * Frontend without any backend: `npm run preview`, then open `http://localhost:4200/?as=owner` (or `approver`, `clerk`, `applicant`): fixture data, no sign-in, dev-only

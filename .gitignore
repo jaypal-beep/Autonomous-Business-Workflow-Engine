@@ -1,0 +1,35 @@
+# Build output
+node_modules/
+dist/
+target/
+__pycache__/
+.pytest_cache/
+.venv/
+
+# Local env (the committed one is .env.prod, which has no secrets)
+.env
+.env.local
+
+# Editors / OS
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
+
+# Office lock files
+~$*
+
+# .NET and Angular build output
+bin/
+obj/
+TestResults/
+.angular/
+out-tsc/
+
+# Local tool settings
+.claude/
+
+# Organiser's brief (not ours to republish)
+usecase.pdf
+Documentation/00-UseCase-Brief-UC05.pdf

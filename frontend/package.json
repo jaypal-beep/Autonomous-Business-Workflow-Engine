@@ -1,0 +1,29 @@
+{
+  "name": "flowforge-web",
+  "private": true,
+  "version": "0.2.0",
+  "scripts": {
+    "start": "ng serve",
+    "build": "ng build",
+    "preview": "ng serve --configuration preview"
+  },
+  "dependencies": {
+    "@angular/common": "21.2.27",
+    "@angular/compiler": "21.2.27",
+    "@angular/core": "21.2.27",
+    "@angular/forms": "21.2.27",
+    "@angular/platform-browser": "21.2.27",
+    "@angular/router": "21.2.27",
+    "bpmn-js": "18.33.1",
+    "keycloak-js": "26.2.5",
+    "rxjs": "7.8.2",
+    "tslib": "2.9.1",
+    "ux4g-web-components": "3.4.0"
+  },
+  "devDependencies": {
+    "@angular/build": "21.2.33",
+    "@angular/cli": "21.2.33",
+    "@angular/compiler-cli": "21.2.27",
+    "typescript": "5.9.3"
+  }
+}

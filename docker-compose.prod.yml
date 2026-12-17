@@ -1,0 +1,72 @@
+# FlowForge: production stack for the hackathon deployment portal.
+# Portal rules: only "frontend" publishes ${PORT}; every service is always active (no profiles);
+# every image runs as non-root with a HEALTHCHECK; no secrets in git (generated at first boot).
+name: flowforge
+
+services:
+  database:
+    build: ./database
+    restart: unless-stopped
+    env_file: .env
+    volumes:
+      - pgdata:/var/lib/postgresql
+      - ff-secrets:/run/ff-secrets
+    networks: [internal]
+
+  keycloak:
+    build: ./backend/keycloak
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      KC_DB_URL: jdbc:postgresql://database:5432/keycloak
+      KC_DB_USERNAME: ${POSTGRES_USER:-flowforge}
+    volumes:
+      - ff-secrets:/run/ff-secrets:ro
+    depends_on:
+      database:
+        condition: service_healthy
+    networks: [internal]
+
+  ai-service:
+    build: ./backend/ai-service
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      # Supplied by the deployment environment at runtime, never committed.
+      # Without it the service falls back to the built-in sample workflow.
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+    volumes:
+      - ff-secrets:/run/ff-secrets:ro
+    networks: [internal]
+
+  workflow-service:
+    build: ./backend/workflow-service
+    restart: unless-stopped
+    env_file: .env
+    volumes:
+      - ff-secrets:/run/ff-secrets:ro
+    depends_on:
+      database:
+        condition: service_healthy
+      keycloak:
+        condition: service_started
+      ai-service:
+        condition: service_started
+    networks: [internal]
+
+  frontend:
+    build: ./frontend
+    restart: unless-stopped
+    ports:
+      - "${PORT}:8080"   # 8080 = nginx (unprivileged) internal port; the only published port
+    depends_on:
+      - workflow-service
+      - keycloak
+    networks: [internal]
+
+volumes:
+  pgdata:
+  ff-secrets:
+
+networks:
+  internal:

@@ -1,0 +1,28 @@
+{
+  "key": "trade_licence",
+  "name_en": "Trade Licence",
+  "name_gu": "વેપાર પરવાનો",
+  "steps": [
+    {"id": "start", "type": "start", "name_en": "Application received"},
+    {"id": "apply", "type": "userTask", "name_en": "Submit application", "role": "APPLICANT", "sla_days": 0},
+    {"id": "scrutiny", "type": "userTask", "name_en": "Document scrutiny", "role": "CLERK", "sla_days": 2},
+    {"id": "docsOk", "type": "decision", "name_en": "Documents complete?"},
+    {"id": "inspect", "type": "userTask", "name_en": "Site inspection", "role": "HEALTH_INSPECTOR", "sla_days": 3},
+    {"id": "areaCheck", "type": "decision", "name_en": "Area over 500 sq ft?"},
+    {"id": "fireNoc", "type": "userTask", "name_en": "Fire NOC", "role": "FIRE_OFFICER", "sla_days": 5},
+    {"id": "approve", "type": "userTask", "name_en": "Approve licence & fee", "role": "SECTION_OFFICER", "sla_days": 2},
+    {"id": "issued", "type": "end", "name_en": "Licence issued"}
+  ],
+  "flows": [
+    {"source": "start", "target": "apply"},
+    {"source": "apply", "target": "scrutiny"},
+    {"source": "scrutiny", "target": "docsOk"},
+    {"source": "docsOk", "target": "inspect", "condition": "docsComplete == true", "label": "Yes"},
+    {"source": "docsOk", "target": "apply", "label": "No: return to applicant"},
+    {"source": "inspect", "target": "areaCheck"},
+    {"source": "areaCheck", "target": "fireNoc", "condition": "shopArea > 500", "label": "Over 500"},
+    {"source": "areaCheck", "target": "approve", "label": "500 or less"},
+    {"source": "fireNoc", "target": "approve"},
+    {"source": "approve", "target": "issued"}
+  ]
+}

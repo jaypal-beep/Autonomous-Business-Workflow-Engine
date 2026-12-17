@@ -1,0 +1,91 @@
+import { api } from './auth';
+
+export type Issue = { code: string; severity: 'ERROR' | 'WARNING'; elementId: string | null; message: string };
+// The Process Model keeps the AI contract's snake_case field names on the wire (backend @JsonProperty).
+export type Step = {
+  id: string; type: 'start' | 'userTask' | 'serviceTask' | 'decision' | 'end';
+  name_en: string; name_gu: string | null; role: string | null; sla_days: number | null; form?: FormField[] | null;
+};
+export type Flow = { source: string; target: string; condition: string | null; label: string | null };
+export type FormField = { key: string; label_en: string; label_gu: string | null; type: string | null; required: boolean };
+export type Change = { kind: 'ADDED' | 'REMOVED' | 'CHANGED'; stepId: string | null; text: string };
+export type Approval = {
+  id: number; status: string; maker: string; checker: string | null;
+  makerComment: string | null; checkerComment: string | null; submittedAt: string; decidedAt: string | null;
+};
+export type TestCase = {
+  name: string; variables: Record<string, unknown>; path: { stepId: string; name: string; role: string | null }[];
+  endedAt: string | null; passed: boolean; message: string;
+};
+export type TestRun = {
+  status: 'PASSED' | 'FAILED'; stepsTotal: number; stepsCovered: number; notReached: string[];
+  cases: TestCase[]; ranAt: string; ranBy: string;
+};
+export type VersionView = {
+  processKey: string; processName: string; version: number; status: string; source: string;
+  notes: string[]; issues: Issue[]; bpmnXml: string | null;
+  model: { key: string; name_en: string; name_gu: string | null; steps: Step[]; flows: Flow[] };
+  changes?: Change[]; liveVersion?: number | null; approval?: Approval | null; testRun?: TestRun | null;
+  author?: string | null; createdAt?: string | null;
+};
+export type VersionRow = { number: number; cause: string; status: string; author: string; createdAt: string };
+export type Turn = { role: 'USER' | 'ASSISTANT'; text: string; version: number | null; at: string };
+export type ProcessRow = {
+  key: string; name: string; status: string; updated_at: string; latest_version: number | null; live_version?: number | null;
+};
+export type ApprovalItem = {
+  id: number; processKey: string; processName: string; version: number; maker: string;
+  makerComment: string | null; submittedAt: string; testStatus: string | null;
+};
+export type LiveService = { key: string; name: string; nameGu: string | null; version: number };
+export type TaskItem = {
+  id: string; stepId: string; name: string; role: string | null; processKey: string; processName: string;
+  reference: string; createdAt: string; dueAt: string | null; overdue: boolean; assignee: string | null;
+};
+export type TaskDetail = { task: TaskItem; fields: FormField[]; application: { key: string; label: string; value: unknown }[] };
+export type ApplicationItem = {
+  id: string; reference: string; processName: string; startedAt: string; finished: boolean; where: string; endedAt: string | null;
+};
+export type Me = { username: string; name: string; roles: string[]; groups: string[] };
+export type Status = Record<string, string>;
+
+export const getMe = () => api<Me>('/api/me');
+export const listProcesses = () => api<ProcessRow[]>('/api/v1/processes');
+export const getLatest = (key: string) => api<VersionView>(`/api/v1/processes/${encodeURIComponent(key)}/latest`);
+export const generate = (description: string, language: 'en' | 'gu') =>
+  api<VersionView>('/api/v1/processes/generate', { method: 'POST', body: JSON.stringify({ description, language }) });
+export const getStatus = () => fetch('/api/public/status').then((r) => r.json() as Promise<Status>);
+
+const p = (key: string) => `/api/v1/processes/${encodeURIComponent(key)}`;
+const post = <T>(path: string, body: unknown = {}) => api<T>(path, { method: 'POST', body: JSON.stringify(body) });
+
+export const refine = (key: string, message: string, language: 'en' | 'gu') => post<VersionView>(`${p(key)}/refine`, { message, language });
+export const getVersions = (key: string) => api<VersionRow[]>(`${p(key)}/versions`);
+export const getVersion = (key: string, n: number) => api<VersionView>(`${p(key)}/versions/${n}`);
+export const restoreVersion = (key: string, n: number) => post<VersionView>(`${p(key)}/versions/${n}/restore`);
+export const getConversation = (key: string) => api<Turn[]>(`${p(key)}/conversation`);
+export const runTest = (key: string) => post<TestRun>(`${p(key)}/test`);
+export const submitForApproval = (key: string, comment: string) => post<{ status: string }>(`${p(key)}/submit`, { comment });
+export const goLive = (key: string) => post<{ processKey: string; version: number }>(`${p(key)}/go-live`);
+
+export const listApprovals = () => api<ApprovalItem[]>('/api/v1/approvals');
+export const decide = (id: number, decision: 'APPROVE' | 'RETURN', comment: string) =>
+  post<{ status: string }>(`/api/v1/approvals/${id}/decision`, { decision, comment });
+
+export const listServices = () => api<LiveService[]>('/api/v1/services');
+export const startService = (key: string) =>
+  post<{ applicationId: string; reference: string }>(`/api/v1/services/${encodeURIComponent(key)}/start`);
+export const myApplications = () => api<ApplicationItem[]>('/api/v1/applications/mine');
+export const listTasks = () => api<TaskItem[]>('/api/v1/tasks');
+export const getTask = (id: string) => api<TaskDetail>(`/api/v1/tasks/${encodeURIComponent(id)}`);
+export const completeTask = (id: string, values: Record<string, unknown>) =>
+  post<{ status: string }>(`/api/v1/tasks/${encodeURIComponent(id)}/complete`, { values });
+
+/** Role code → readable name ("HEALTH_INSPECTOR" → "Health inspector"). */
+export const roleLabel = (role: string | null | undefined) =>
+  role ? role.replaceAll('_', ' ').toLowerCase().replace(/^\w/, (c) => c.toUpperCase()) : '-';
+
+const dateFmt = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+const dateTimeFmt = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+export const fmtDate = (iso: string | null | undefined) => (iso ? dateFmt.format(new Date(iso)) : '-');
+export const fmtDateTime = (iso: string | null | undefined) => (iso ? dateTimeFmt.format(new Date(iso)) : '-');

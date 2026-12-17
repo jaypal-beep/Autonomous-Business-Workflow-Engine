@@ -1,0 +1,111 @@
+// DEV-ONLY: swapped in for src/dev-stub.ts by the "preview" configuration (angular.json fileReplacements), which
+// only `npm run preview` uses. It answers the API from fixture data, with no sign-in, so screens can be checked on a
+// machine without Keycloak/PostgreSQL. Pick a role with ?as=owner|approver|clerk|applicant before the #.
+import type { TaskItem } from '../src/app/core/api';
+import { keycloak } from '../src/app/core/auth';
+import fixture from './fixture-trade-licence.json';
+
+type Json = Record<string, unknown>;
+
+const PEOPLE: Record<string, Json> = {
+  owner: { username: 'rakesh', name: 'Rakesh Patel', roles: ['PROCESS_OWNER'], groups: [] },
+  approver: { username: 'meena', name: 'Meena Shah', roles: ['APPROVER'], groups: ['DEPUTY_COMMISSIONER'] },
+  clerk: { username: 'amit', name: 'Amit Desai', roles: ['PARTICIPANT'], groups: ['CLERK'] },
+  applicant: { username: 'priya', name: 'Priya Joshi', roles: ['PARTICIPANT'], groups: ['APPLICANT'] },
+};
+
+export async function installStub(): Promise<boolean> {
+  const who = new URLSearchParams(location.search).get('as') ?? 'owner';
+  const me = PEOPLE[who] ?? PEOPLE['owner'];
+  Object.assign(keycloak, { updateToken: async () => true, logout: async () => undefined });
+
+  // Mutable copy, so test → submit → approve → live can be walked through in one session.
+  const v: Json = structuredClone(fixture) as Json;
+  const steps = (v['model'] as { steps: Json[] }).steps;
+  const now = () => new Date().toISOString();
+  const run = {
+    status: 'PASSED', stepsTotal: steps.length, stepsCovered: steps.length, notReached: [], ranAt: now(), ranBy: 'rakesh',
+    cases: [
+      { name: 'Main path', variables: { docsComplete: true, shopArea: 501 }, endedAt: 'Licence issued', passed: true, message: 'Finished',
+        path: ['Submit application', 'Document scrutiny', 'Site inspection', 'Fire NOC', 'Approve licence & fee'].map((n) => ({ stepId: n, name: n, role: null })) },
+      { name: 'Docs complete = false', variables: { docsComplete: false, shopArea: 501 }, endedAt: 'Licence issued', passed: true, message: 'Finished',
+        path: ['Submit application', 'Document scrutiny', 'Submit application', 'Document scrutiny', 'Site inspection', 'Fire NOC', 'Approve licence & fee'].map((n) => ({ stepId: n, name: n, role: null })) },
+      { name: 'Shop area = 500', variables: { docsComplete: true, shopArea: 500 }, endedAt: 'Licence issued', passed: true, message: 'Finished',
+        path: ['Submit application', 'Document scrutiny', 'Site inspection', 'Approve licence & fee'].map((n) => ({ stepId: n, name: n, role: null })) },
+    ],
+  };
+  const approval = (status: string, checkerComment: string | null = null) => ({
+    id: 7, status, maker: 'rakesh', checker: status === 'PENDING' ? null : 'meena', makerComment: 'Added fire NOC for big shops.',
+    checkerComment, submittedAt: now(), decidedAt: null,
+  });
+  if (who === 'approver') { v['status'] = 'PENDING_APPROVAL'; v['approval'] = approval('PENDING'); v['testRun'] = run; }
+
+  const task: TaskItem = {
+    id: 't-1', stepId: 'scrutiny', name: 'Document scrutiny', role: 'CLERK', processKey: 'trade_licence', processName: 'Trade Licence',
+    reference: 'TL-2026-00001', createdAt: now(), dueAt: '2026-12-16T10:00:00Z', overdue: true, assignee: null,
+  };
+  const applyTask: TaskItem = { ...task, id: 't-2', stepId: 'apply', name: 'Submit application', role: 'APPLICANT', reference: 'TL-2026-00002',
+    dueAt: null, overdue: false, assignee: 'priya' };
+  let tasks: TaskItem[] = who === 'applicant' ? [applyTask] : [task];
+
+  const routes: Record<string, () => unknown> = {
+    'GET /api/me': () => me,
+    'GET /api/public/status': () => ({ database: 'UP', workflowEngine: 'UP', aiService: 'UP' }),
+    'GET /api/v1/processes': () => [
+      { key: 'trade_licence', name: 'Trade Licence', status: v['status'], updated_at: now(), latest_version: v['version'], live_version: v['liveVersion'] ?? null },
+      { key: 'birth_certificate', name: 'Birth Certificate', status: 'LIVE', updated_at: '2026-12-15T16:05:00+05:30', latest_version: 4, live_version: 4 },
+    ],
+    'GET /api/v1/processes/trade_licence/latest': () => v,
+    'POST /api/v1/processes/generate': () => v,
+    'GET /api/v1/processes/trade_licence/conversation': () => [
+      { role: 'USER', text: 'Trade licence: the applicant applies online…', version: 1, at: now() },
+      { role: 'USER', text: 'Add a fire NOC step for shops over 500 sq ft', version: 2, at: now() },
+      { role: 'ASSISTANT', text: 'Done. Added "Fire NOC" (Fire officer).', version: 2, at: now() },
+    ],
+    'GET /api/v1/processes/trade_licence/versions': () => [
+      { number: 2, cause: 'CHAT', status: v['status'], author: 'rakesh', createdAt: now() },
+      { number: 1, cause: 'GENERATE', status: 'CHECKED', author: 'rakesh', createdAt: '2026-12-17T09:10:00+05:30' },
+    ],
+    'POST /api/v1/processes/trade_licence/refine': () => ({
+      ...v, changes: [{ kind: 'CHANGED', stepId: 'scrutiny', text: '"Document scrutiny" time limit: 2 days → 1 day' }],
+    }),
+    'POST /api/v1/processes/trade_licence/test': () => { v['status'] = 'TESTED'; v['testRun'] = run; return run; },
+    'POST /api/v1/processes/trade_licence/submit': () => { v['status'] = 'PENDING_APPROVAL'; v['approval'] = approval('PENDING'); return { status: 'PENDING_APPROVAL' }; },
+    'POST /api/v1/approvals/7/decision': () => { v['status'] = 'APPROVED'; v['approval'] = approval('APPROVED', 'Looks right.'); return { status: 'APPROVED' }; },
+    'POST /api/v1/processes/trade_licence/go-live': () => { v['status'] = 'LIVE'; v['liveVersion'] = v['version']; return { processKey: 'trade_licence', version: v['version'] }; },
+    'GET /api/v1/approvals': () => (v['status'] === 'PENDING_APPROVAL'
+      ? [{ id: 7, processKey: 'trade_licence', processName: 'Trade Licence', version: v['version'], maker: 'rakesh', makerComment: 'Added fire NOC for big shops.', submittedAt: now(), testStatus: 'PASSED' }]
+      : []),
+    'GET /api/v1/services': () => [{ key: 'trade_licence', name: 'Trade Licence', nameGu: 'વેપાર લાઇસન્સ', version: 2 }],
+    'POST /api/v1/services/trade_licence/start': () => ({ applicationId: 'a-3', reference: 'TL-2026-00003' }),
+    'GET /api/v1/applications/mine': () => [
+      { id: 'a-2', reference: 'TL-2026-00002', processName: 'Trade Licence', startedAt: now(), finished: false, where: 'Submit application (waiting for you)', endedAt: null },
+      { id: 'a-0', reference: 'TL-2026-00000', processName: 'Trade Licence', startedAt: '2026-12-10T10:00:00Z', finished: true, where: 'Licence issued', endedAt: now() },
+    ],
+    'GET /api/v1/tasks': () => tasks,
+    'GET /api/v1/tasks/t-1': () => ({
+      task, application: [{ key: 'applicantName', label: 'Applicant name', value: 'Priya Joshi' }, { key: 'shopArea', label: 'Shop area (sq ft)', value: 650 }],
+      fields: [{ key: 'docsComplete', label_en: 'Documents complete?', label_gu: null, type: 'boolean', required: true }],
+    }),
+    'GET /api/v1/tasks/t-2': () => ({
+      task: applyTask, application: [],
+      fields: [
+        { key: 'applicantName', label_en: 'Applicant name', label_gu: 'અરજદારનું નામ', type: 'text', required: true },
+        { key: 'shopArea', label_en: 'Shop area (sq ft)', label_gu: null, type: 'number', required: true },
+        { key: 'documents', label_en: 'Documents', label_gu: null, type: 'file', required: false },
+      ],
+    }),
+    'POST /api/v1/tasks/t-1/complete': () => { tasks = tasks.filter((t) => t.id !== 't-1'); return { status: 'DONE' }; },
+    'POST /api/v1/tasks/t-2/complete': () => { tasks = tasks.filter((t) => t.id !== 't-2'); return { status: 'DONE' }; },
+  };
+
+  const realFetch = window.fetch.bind(window);
+  window.fetch = async (input, init) => {
+    const url = typeof input === 'string' ? input : input instanceof URL ? input.pathname : input.url;
+    const route = routes[`${(init?.method ?? 'GET').toUpperCase()} ${url}`];
+    if (!route) return realFetch(input, init);
+    if (url.endsWith('/generate') || url.endsWith('/refine')) await new Promise((r) => setTimeout(r, 1200));
+    return new Response(JSON.stringify(route()), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  };
+  return true;
+}

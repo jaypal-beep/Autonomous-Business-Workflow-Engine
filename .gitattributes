@@ -1,0 +1,7 @@
+# Linux containers need LF line endings in scripts and configs
+* text=auto eol=lf
+*.sh text eol=lf
+Dockerfile text eol=lf
+*.pdf binary
+*.docx binary
+*.png binary

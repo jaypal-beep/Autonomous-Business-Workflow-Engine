@@ -1,0 +1,186 @@
+@if (loadError()) {
+  <ff-alert kind="error" title="This workflow couldn't be opened">{{ loadError() }}</ff-alert>
+} @else if (v(); as v) {
+  <div class="ux4g-d-flex ux4g-flex-column ux4g-gap-y-l">
+    <ff-breadcrumb [items]="[{ label: 'Workflows', link: '/workflows' }, { label: v.processName }, { label: 'Version ' + v.version }]" />
+
+    <div class="ux4g-d-flex ux4g-jc-between ux4g-ai-center ux4g-flex-wrap ux4g-gap-m">
+      <div class="ux4g-d-flex ux4g-flex-column ux4g-gap-y-xs">
+        <h1 class="ux4g-heading-l-strong">{{ v.processName }}</h1>
+        @if (v.model.name_gu) { <p class="ux4g-body-m-default ux4g-text-neutral-secondary" lang="gu">{{ v.model.name_gu }}</p> }
+        <div class="ux4g-d-flex ux4g-gap-x-xs ux4g-flex-wrap">
+          <ff-status-tag [status]="v.status" />
+          @if (v.source === 'llm') { <ff-ai-tag /> }
+          @if (v.liveVersion && v.liveVersion !== v.version) {
+            <span class="ux4g-tag-outline-success ux4g-tag-s"><i class="ux4g-icon-outlined" aria-hidden="true">check_circle</i>Version {{ v.liveVersion }} is live</span>
+          }
+        </div>
+      </div>
+
+      @if (owner()) {
+        <div class="ux4g-d-flex ux4g-gap-x-s ux4g-gap-y-xs ux4g-flex-wrap ux4g-ai-center">
+          @if (testable()) {
+            <button type="button" class="ux4g-btn ux4g-btn-outline-primary ux4g-btn-m" [attr.aria-disabled]="!canTest() || busy() ? 'true' : null"
+              aria-describedby="test-hint" (click)="test()">
+              <span class="ux4g-icon-outlined" aria-hidden="true">science</span>Run test
+            </button>
+          }
+          @if (v.status === 'TESTED') {
+            <button type="button" class="ux4g-btn ux4g-btn-primary ux4g-btn-m" [disabled]="!!busy()" (click)="submitting.set(true)">
+              <span class="ux4g-icon-outlined" aria-hidden="true">send</span>Send for approval
+            </button>
+          }
+          @if (v.status === 'APPROVED') {
+            <button type="button" class="ux4g-btn ux4g-btn-primary ux4g-btn-m" [disabled]="!!busy()" (click)="live()">
+              <span class="ux4g-icon-outlined" aria-hidden="true">rocket_launch</span>Make live
+            </button>
+          }
+          @if (busy()) { <ff-busy [text]="busy() === 'test' ? 'Running sample applications…' : 'Saving…'" /> }
+          @if (testable()) { <p id="test-hint" class="ux4g-body-xs-default ux4g-text-neutral-secondary ux4g-is-full">{{ testHint() }}</p> }
+        </div>
+      }
+    </div>
+
+    <section aria-label="Workflow lifecycle">
+      <ul class="ux4g-status-pipeline-stepper ux4g-status-pipeline-horizontal">
+        @for (label of lifecycle; track label; let i = $index) {
+          <li class="ux4g-status-pipeline-step ux4g-status-pipeline-completed" [class.ux4g-status-pipeline-done]="i < stage()"
+            [class.ux4g-status-pipeline-step-pending]="i > stage()" [attr.aria-current]="i === stage() ? 'step' : null">
+            <span class="ux4g-status-pipeline-head-icon" [class.ux4g-status-pipeline-head-icon-active]="i === stage()">
+              <span class="ux4g-status-pipeline-head-check" [class.ux4g-status-pipeline-head-check-active]="i === stage()">{{ i + 1 }}</span>
+            </span>
+            <span class="ux4g-label-s-default">{{ label }}</span>
+          </li>
+        }
+      </ul>
+    </section>
+
+    @if (actionError()) { <ff-alert kind="error" title="That didn't work">{{ actionError() }}</ff-alert> }
+    @if (notice()) { <ff-alert kind="success" title="Done">{{ notice() }}</ff-alert> }
+
+    @switch (v.status) {
+      @case ('PENDING_APPROVAL') {
+        <ff-alert kind="warning" title="Waiting for approval">
+          Sent by {{ v.approval?.maker ?? 'the owner' }}. @if (v.approval?.makerComment) { Note: “{{ v.approval?.makerComment }}” }
+          This version can't be changed until it is approved or returned.
+        </ff-alert>
+        @if (session.isApprover() && v.approval) {
+          <section class="ux4g-card ux4g-card-outline" aria-labelledby="decide-title">
+            <div class="ux4g-card-body ux4g-d-flex ux4g-flex-column ux4g-gap-y-s">
+              <h2 id="decide-title" class="ux4g-heading-s-strong">Your decision</h2>
+              <p class="ux4g-body-s-default ux4g-text-neutral-secondary">Check the diagram, the steps and the test run before you decide.</p>
+              <ff-decision-form [approvalId]="v.approval.id" (decided)="decided($event)" />
+            </div>
+          </section>
+        }
+      }
+      @case ('RETURNED') {
+        <ff-alert kind="error" title="Returned for changes by {{ v.approval?.checker ?? 'the approver' }}">
+          “{{ v.approval?.checkerComment }}” Change it below with AI, test again, and send it back.
+        </ff-alert>
+      }
+      @case ('APPROVED') {
+        @if (!notice()) {
+        <ff-alert kind="success" title="Approved by {{ v.approval?.checker ?? 'the approver' }}">
+          {{ v.approval?.checkerComment ? '“' + v.approval?.checkerComment + '” ' : '' }}Make it live when you are ready.
+        </ff-alert>
+        }
+      }
+      @case ('LIVE') {
+        @if (!notice()) {
+          <ff-alert kind="success" title="Version {{ v.version }} is live">Citizens can apply for this service now. Changes make a new version; this one keeps running until the new one goes live.</ff-alert>
+        }
+      }
+      @default {
+        @if (notice()) {
+          <!-- The action's own message already says where things stand. -->
+        } @else if (errors().length) {
+          <ff-alert kind="error" title="{{ errors().length }} problem{{ errors().length > 1 ? 's' : '' }} to fix before this can be tested">Open the Checks tab to see each one, or ask the AI to fix them.</ff-alert>
+        } @else {
+          <ff-alert kind="success" title="All checks passed">
+            {{ warnings().length ? warnings().length + ' suggestion' + (warnings().length > 1 ? 's' : '') + ' to review in Checks. ' : '' }}{{ v.status === 'TESTED' ? 'Tested and ready to send for approval.' : 'Ready for a test run.' }}
+          </ff-alert>
+        }
+      }
+    }
+
+    @if (submitting()) {
+      <form class="ux4g-card ux4g-card-outline" (submit)="submit($event)" novalidate aria-labelledby="submit-title">
+        <div class="ux4g-card-body ux4g-d-flex ux4g-flex-column ux4g-gap-y-s">
+          <h2 id="submit-title" class="ux4g-heading-s-strong">Send version {{ v.version }} for approval</h2>
+          <ff-textarea fieldId="submit-comment" label="Note for the approver (optional)" [(value)]="comment" [max]="1000" [rows]="2"
+            [disabled]="!!busy()" help="For example what changed and why. Someone other than you must approve it." />
+          <div class="ux4g-d-flex ux4g-gap-x-s">
+            <button type="submit" class="ux4g-btn ux4g-btn-primary ux4g-btn-m" [disabled]="!!busy()">Send for approval</button>
+            <button type="button" class="ux4g-btn ux4g-btn-text-primary ux4g-btn-m" [disabled]="!!busy()" (click)="submitting.set(false)">Cancel</button>
+          </div>
+        </div>
+      </form>
+    }
+
+    <div class="ux4g-tab ux4g-tab-underline ux4g-tab-m">
+      <ul class="ux4g-tab-list" role="tablist" aria-label="Workflow views">
+        @for (t of tabs(); track t.id; let i = $index) {
+          <li [id]="'tab-' + t.id" role="tab" [attr.aria-selected]="tab() === t.id" [attr.aria-controls]="'panel-' + t.id"
+            [tabIndex]="tab() === t.id ? 0 : -1" class="ux4g-tab-item" [class.is-active]="tab() === t.id"
+            (click)="tab.set(t.id)" (keydown)="onTabKey($event, i)">{{ t.label }}</li>
+        }
+      </ul>
+    </div>
+
+    <div [id]="'panel-' + tab()" role="tabpanel" [attr.aria-labelledby]="'tab-' + tab()">
+      @switch (tab()) {
+        @case ('diagram') {
+          @if (v.bpmnXml) {
+            @defer { <ff-diagram [xml]="v.bpmnXml" [themeKey]="session.themeKey()" /> }
+            @placeholder { <ff-loading label="Loading diagram" /> }
+          } @else {
+            <ff-alert kind="warning" title="No diagram yet">Fix the problems in Checks and the diagram will be drawn.</ff-alert>
+          }
+        }
+        @case ('steps') {
+          <div class="ux4g-table-responsive ux4g-table-rounded">
+            <table class="ux4g-table ux4g-table-m">
+              <thead><tr><th>Step</th><th>Type</th><th>Who</th><th>Time limit</th><th>Form</th>@if (hasGu()) { <th lang="gu">ગુજરાતી</th> }</tr></thead>
+              <tbody>
+                @for (s of v.model.steps; track s.id) {
+                  <tr>
+                    <td>{{ s.name_en }}</td>
+                    <td>{{ typeLabel[s.type] || s.type }}</td>
+                    <td>{{ roleLabel(s.role) }}</td>
+                    <td>{{ s.sla_days ? s.sla_days + ' day' + (s.sla_days > 1 ? 's' : '') : '-' }}</td>
+                    <td>{{ s.form?.length ? s.form?.length + ' field' + ((s.form?.length ?? 0) > 1 ? 's' : '') : '-' }}</td>
+                    @if (hasGu()) { <td lang="gu">{{ s.name_gu ?? '-' }}</td> }
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+        @case ('checks') {
+          @if (v.issues.length === 0) {
+            <ff-alert kind="success" title="No problems found">Every step is connected, assigned and has a time limit.</ff-alert>
+          } @else {
+            <ul class="ux4g-d-flex ux4g-flex-column ux4g-gap-y-s">
+              @for (i of errors().concat(warnings()); track $index) {
+                <li>
+                  <ff-alert [kind]="i.severity === 'ERROR' ? 'error' : 'warning'" [title]="i.message">
+                    <span class="ux4g-body-s-default ux4g-text-neutral-secondary">Rule {{ i.code }}{{ i.elementId ? ' · step ' + i.elementId : '' }}</span>
+                  </ff-alert>
+                </li>
+              }
+            </ul>
+          }
+        }
+        @case ('test') { <ff-test-run [run]="testRun()" /> }
+        @case ('history') { <ff-history [v]="v" [canRestore]="owner() && v.status !== 'PENDING_APPROVAL'" (restored)="onChanged($event)" /> }
+      }
+    </div>
+
+    @if (owner()) { <ff-chat-panel [v]="v" [locked]="chatLock()" (changed)="onChanged($event)" /> }
+
+    @if (v.notes.length) { <p class="ux4g-body-s-default ux4g-text-neutral-secondary">{{ v.notes.join(' ') }}</p> }
+  </div>
+} @else {
+  <ff-loading label="Loading workflow" />
+}

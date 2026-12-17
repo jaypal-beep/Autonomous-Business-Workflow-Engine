@@ -2,7 +2,7 @@ import { Directive, ElementRef, booleanAttribute, effect, inject, input, untrack
 
 export const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-/** Cursor spotlight (sets --mx/--my for the .card glow) and an optional 3D tilt. */
+/** Optional 3D tilt toward the pointer (add `ffTilt`). The pointer-following glow was removed. */
 @Directive({
   standalone: true,
   selector: '[ffSpotlight]',
@@ -16,8 +16,6 @@ export class SpotlightDirective {
   protected move(e: PointerEvent) {
     const b = this.el.getBoundingClientRect();
     const x = e.clientX - b.left, y = e.clientY - b.top;
-    this.el.style.setProperty('--mx', `${x}px`);
-    this.el.style.setProperty('--my', `${y}px`);
     if (this.tilt() && !reducedMotion() && e.pointerType === 'mouse') {
       this.el.style.transform = `perspective(800px) rotateX(${(y / b.height - 0.5) * -7}deg) rotateY(${(x / b.width - 0.5) * 9}deg) translateY(-4px)`;
     }

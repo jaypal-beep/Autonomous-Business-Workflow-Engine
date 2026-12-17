@@ -91,7 +91,7 @@
     @if (v.status === 'PENDING_APPROVAL' && session.isApprover() && v.approval) {
       <section class="card card-pad stack decide reveal" style="--gap:14px" aria-labelledby="decide-title" ffSpotlight>
         <div class="row"><span class="badge-ic"><ff-icon name="shield" /></span>
-          <div><h2 id="decide-title" class="h2">Your decision</h2><p class="small muted">Check the map, the steps and the test run before you decide.</p></div></div>
+          <div><h2 id="decide-title" class="h2">Your decision</h2></div></div>
         <ff-decision-form [approvalId]="v.approval.id" (decided)="decided($event)" />
       </section>
     }

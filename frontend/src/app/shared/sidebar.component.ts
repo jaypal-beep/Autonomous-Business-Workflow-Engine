@@ -17,62 +17,69 @@ const ROLE_LABEL: Record<string, string> = {
   imports: [RouterLink, RouterLinkActive, IconComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: `
-    :host { position: sticky; top: 0; height: 100vh; padding: 22px 16px; display: flex; flex-direction: column; gap: 4px; overflow-y: auto;
-      border-right: 1px solid var(--line); background: linear-gradient(180deg, rgba(10,16,48,.78), rgba(5,8,26,.62)); backdrop-filter: blur(18px); z-index: 30; }
-    :host-context(html[data-theme=light]) { background: linear-gradient(180deg, rgba(255,255,255,.9), rgba(244,246,253,.75)); }
-    .brand { display: flex; align-items: center; gap: 12px; padding: 4px 10px 20px; text-decoration: none; color: inherit; }
-    .brand svg { width: 36px; height: 36px; filter: drop-shadow(0 0 12px rgba(255,154,60,.5)); }
-    .brand .wheel { transform-origin: 50% 50%; animation: ff-spin 18s linear infinite; }
-    .brand:hover .wheel { animation-duration: 3s; }
-    .brand b { font: 800 19px/1 var(--f-display); letter-spacing: -.02em; display: block; }
-    .brand small { display: block; font-size: 10.5px; color: var(--dim); letter-spacing: .14em; text-transform: uppercase; margin-top: 5px; }
-    .label { padding: 16px 12px 6px; }
-    a.nav { position: relative; display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 12px; color: var(--muted); text-decoration: none;
-      transition: color .25s, background .25s, transform .25s var(--ease); }
+    :host { height: 100vh; padding: 0 14px 14px; display: flex; flex-direction: column; gap: 4px; overflow-y: auto; scrollbar-width: none;
+      background: var(--panel); border-right: 1px solid var(--line); }
+    .top { display: flex; align-items: center; height: 72px; flex: none; padding: 0 8px; margin: 0 -14px 14px; padding-left: 22px; padding-right: 14px; border-bottom: 1px solid var(--line); }
+    .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; color: inherit; }
+    .mark { width: 34px; height: 34px; border-radius: 11px; display: grid; place-items: center; background: var(--ink); flex: none;
+      box-shadow: 0 8px 18px -10px rgba(15,18,30,.7); transition: transform .5s var(--spring); }
+    .mark svg { width: 22px; height: 22px; }
+    .brand:hover .mark { transform: rotate(-8deg) scale(1.06); }
+    .brand:hover .wheel { animation-duration: 2.5s; }
+    .wheel { transform-origin: 50% 50%; animation: ff-spin 20s linear infinite; }
+    .brand b { font: 600 18px/1 var(--f-display); letter-spacing: -.03em; }
+    .label { padding: 14px 12px 6px; font-size: 11.5px; color: var(--dim); font-weight: 500; }
+    a.nav { position: relative; display: flex; align-items: center; gap: 11px; padding: 9px 12px; border-radius: 12px; color: var(--muted); text-decoration: none; font-weight: 500;
+      transition: color .25s, background .25s, transform .3s var(--ease), box-shadow .3s; }
     a.nav ff-icon { transition: transform .35s var(--spring); }
-    a.nav:hover { color: var(--text); background: rgba(139,108,255,.08); transform: translateX(3px); }
-    a.nav:hover ff-icon { transform: scale(1.15) rotate(-6deg); }
-    a.nav.active { color: var(--text); background: linear-gradient(90deg, rgba(255,154,60,.16), rgba(139,108,255,.06)); box-shadow: inset 0 0 0 1px rgba(255,154,60,.24); }
-    a.nav.active::before { content: ""; position: absolute; left: -16px; top: 8px; bottom: 8px; width: 3px; border-radius: 3px; background: var(--saffron); box-shadow: 0 0 14px var(--saffron); }
-    a.nav.admin { color: var(--violet-2); }
-    a.nav.admin.active, a.nav.admin:hover { color: var(--text); }
-    .count { margin-left: auto; font-size: 11px; font-weight: 600; padding: 1px 8px; border-radius: 99px; background: rgba(255,154,60,.18); color: var(--saffron-2); }
-    .me { margin-top: auto; display: flex; align-items: center; gap: 10px; padding: 12px; border-radius: 14px; border: 1px solid var(--line); background: var(--panel-2); }
-    .me .who { min-width: 0; flex: 1; }
-    .me b { font-size: 13px; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .me small { display: block; color: var(--dim); font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .avatar { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; font: 700 12px var(--f-display); color: #0a0f2a; flex: none;
-      background: conic-gradient(from 200deg, #ff9a3c, #8b6cff, #4fd6ff, #ff9a3c); }
-    .out { width: 34px; height: 34px; }
+    a.nav:hover { color: var(--text); background: var(--panel-2); }
+    a.nav:hover ff-icon { transform: scale(1.12) rotate(-6deg); }
+    a.nav.active { color: var(--ink-text); background: var(--ink); box-shadow: 0 10px 22px -12px rgba(15,18,30,.7); }
+    a.nav.active:hover ff-icon { transform: none; }
+    .count { margin-left: auto; font-size: 11px; font-weight: 600; min-width: 22px; text-align: center; padding: 1px 7px; border-radius: 99px; background: var(--ok-bg); color: var(--ok); }
+    a.nav.active .count { background: rgba(255,255,255,.18); color: inherit; }
+    :host-context(html[data-theme=dark]) a.nav.active .count { background: rgba(0,0,0,.12); }
+    /* Profile: one row on a soft gradient card. */
+    .me { margin-top: auto; flex: none; display: flex; align-items: center; gap: 10px; padding: 10px 8px 10px 10px; border-radius: 16px;
+      border: 1px solid var(--line);
+      background: linear-gradient(120deg, rgba(255,179,107,.20), rgba(255,127,181,.18) 50%, rgba(139,108,255,.20)), var(--panel); }
+    .avatar { position: relative; width: 38px; height: 38px; flex: none; border-radius: 12px; display: grid; place-items: center;
+      font: 600 13px var(--f-display); color: #fff; background: linear-gradient(140deg, #ff9f5a, #ff6fa8 55%, #8b6cff); }
+    .avatar::after { content: ""; position: absolute; right: -2px; bottom: -2px; width: 10px; height: 10px; border-radius: 50%; background: #22c55e; border: 2px solid var(--panel); }
+    .who { min-width: 0; flex: 1; }
+    .who b { font-size: 13px; font-weight: 600; display: block; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .who small { display: block; color: var(--muted); font-size: 11px; line-height: 1.35; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .out { width: 30px; height: 30px; flex: none; box-shadow: none; border-radius: 10px; background: transparent; border-color: transparent; }
+    .out:hover { background: var(--panel); border-color: var(--line); }
+    .out:hover { color: var(--red, #e5484d); }
     .close { display: none; margin-left: auto; }
     @media (max-width: 900px) { .close { display: grid; } }
   `,
   template: `
-    <div class="row" style="--gap:0">
+    <div class="top">
       <a routerLink="/" class="brand" aria-label="FlowForge home">
-        <svg viewBox="0 0 40 40" aria-hidden="true">
-          <defs><linearGradient id="ffbrand" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffc07a"/><stop offset=".6" stop-color="#ff9a3c"/><stop offset="1" stop-color="#8b6cff"/></linearGradient></defs>
-          <g class="wheel"><circle cx="20" cy="20" r="16" fill="none" stroke="url(#ffbrand)" stroke-width="2.4"/>
-            <g stroke="url(#ffbrand)" stroke-width="1.6"><line x1="20" y1="4" x2="20" y2="36"/><line x1="4" y1="20" x2="36" y2="20"/><line x1="8.7" y1="8.7" x2="31.3" y2="31.3"/><line x1="31.3" y1="8.7" x2="8.7" y2="31.3"/></g></g>
-          <circle cx="20" cy="20" r="5" fill="url(#ffbrand)"/>
-        </svg>
-        <span><b>FlowForge</b><small>Workflow engine</small></span>
+        <span class="mark" aria-hidden="true">
+          <svg viewBox="0 0 40 40"><g class="wheel" stroke="#ff8a45" fill="none"><circle cx="20" cy="20" r="14" stroke-width="3"/>
+            <g stroke-width="2.2"><line x1="20" y1="6" x2="20" y2="34"/><line x1="6" y1="20" x2="34" y2="20"/><line x1="10" y1="10" x2="30" y2="30"/><line x1="30" y1="10" x2="10" y2="30"/></g></g>
+            <circle cx="20" cy="20" r="5" fill="#ff8a45"/></svg>
+        </span>
+        <b>FlowForge</b>
       </a>
       <button type="button" class="icon-btn close" aria-label="Close menu" (click)="closed.emit()"><ff-icon name="close" /></button>
     </div>
 
     <nav aria-label="Main" class="stack" style="--gap:2px">
-      <p class="eyebrow label">Workspace</p>
+      <p class="label">Workspace</p>
       @for (l of work(); track l.link) {
         <a class="nav" [routerLink]="l.link" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: !!l.exact }" ariaCurrentWhenActive="page">
-          <ff-icon [name]="l.icon" />{{ l.label }}
+          <ff-icon [name]="l.icon" [size]="17" />{{ l.label }}
           @if (l.count) { <span class="count" [attr.aria-label]="l.count + ' waiting'">{{ l.count }}</span> }
         </a>
       }
       @if (session.isAdmin()) {
-        <p class="eyebrow label">Master admin</p>
+        <p class="label">Master admin</p>
         @for (l of admin; track l.link) {
-          <a class="nav admin" [routerLink]="l.link" routerLinkActive="active" ariaCurrentWhenActive="page"><ff-icon [name]="l.icon" />{{ l.label }}</a>
+          <a class="nav" [routerLink]="l.link" routerLinkActive="active" ariaCurrentWhenActive="page"><ff-icon [name]="l.icon" [size]="17" />{{ l.label }}</a>
         }
       }
     </nav>

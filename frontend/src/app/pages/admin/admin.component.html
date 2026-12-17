@@ -7,9 +7,7 @@
     <div class="page-head">
       <div class="reveal" style="--i:1">
         <h1 class="h1"><span class="grad">Command centre</span></h1>
-        <p class="sub">{{ info().text }}
-          @if (!unavailable()) { <span class="chip"><span class="pulse" style="color:var(--ok)"></span>All systems healthy</span> }
-        </p>
+        @if (!unavailable()) { <p class="sub"><span class="chip"><span class="pulse" style="color:var(--ok)"></span>All systems healthy</span></p> }
       </div>
       @if (section() === 'users') {
         <button type="button" class="btn btn-primary reveal" style="--i:2" ffMagnetic (click)="inviting.set(!inviting())" [attr.aria-expanded]="inviting()">

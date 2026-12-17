@@ -23,6 +23,7 @@ export class Session {
   readonly isOwner = computed(() => this.roles().includes('PROCESS_OWNER'));
   readonly isApprover = computed(() => this.roles().includes('APPROVER'));
   readonly isAdmin = computed(() => this.roles().includes('ADMIN'));
+  readonly isAuditor = computed(() => this.roles().includes('AUDITOR'));
   /** Sees the workflow list: owners, approvers, admins, auditors. Everyone else starts at Services. */
   readonly isStaff = computed(() => ['PROCESS_OWNER', 'APPROVER', 'ADMIN', 'AUDITOR'].some((r) => this.roles().includes(r)));
   readonly displayName = computed(() => {

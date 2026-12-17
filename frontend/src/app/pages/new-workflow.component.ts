@@ -54,7 +54,6 @@ const LINES = ['Reading your description…', 'Finding the roles…', 'Working o
       } @else {
         <div class="reveal" style="--i:1">
           <h1 class="h1">Describe it. <span class="grad">We'll forge it.</span></h1>
-          <p class="sub muted" style="margin-top:8px">Write it the way you would explain it to a new officer: who does what, in what order, and what is checked.</p>
         </div>
 
         @if (error()) { <ff-alert kind="error" title="The workflow couldn't be drafted">{{ error() }}</ff-alert> }
@@ -120,6 +119,11 @@ export class NewWorkflowComponent implements OnDestroy {
   private timer: ReturnType<typeof setInterval> | undefined;
 
   protected use(t: string) { this.text.set(t); this.language.set('en'); this.field()?.focus(); }
+
+  constructor() {
+    const n = Number(new URLSearchParams(location.hash.split('?')[1] ?? '').get('example'));
+    if (Number.isInteger(n) && EXAMPLES[n]) this.text.set(EXAMPLES[n].text);
+  }
 
   protected async submit(e: Event) {
     e.preventDefault();

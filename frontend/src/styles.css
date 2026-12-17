@@ -53,7 +53,7 @@ html[data-theme=dark] {
 *, *::before, *::after { box-sizing: border-box; }
 * { margin: 0; }
 html, body { min-height: 100%; }
-body { background: var(--bg); color: var(--text); font: 14px/1.55 var(--f-body); -webkit-font-smoothing: antialiased; overflow-x: hidden;
+body { background: var(--frame); color: var(--text); font: 14px/1.55 var(--f-body); -webkit-font-smoothing: antialiased; overflow-x: hidden;
   transition: background .4s; }
 button, input, select, textarea { font: inherit; color: inherit; }
 button { border: 0; background: none; cursor: pointer; }
@@ -63,8 +63,9 @@ ul { list-style: none; padding: 0; }
 [lang=gu], .gu { font-family: "Noto Sans Gujarati", var(--f-body); }
 ::selection { background: rgba(255, 122, 47, .28); }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-.skip-link { position: fixed; left: 16px; top: -60px; z-index: 100; }
-.skip-link:focus { top: 16px; }
+/* Hidden until focused with the keyboard. Doubled class so .btn (defined later) cannot make it take up space. */
+.skip-link.skip-link { position: fixed; left: 16px; top: -60px; z-index: 100; }
+.skip-link.skip-link:focus { top: 16px; }
 .num { font-family: var(--f-display); font-variant-numeric: tabular-nums; letter-spacing: -.03em; }
 
 /* Old atmosphere layers are not used by this look. */
@@ -96,13 +97,13 @@ ul { list-style: none; padding: 0; }
 .link:hover, .link:focus-visible { background-size: 100% 1px; }
 
 /* ───────── Layout helpers ───────── */
-.stack { display: flex; flex-direction: column; gap: var(--gap, 16px); }
+.stack { display: flex; flex-direction: column; gap: var(--gap, 20px); }
 .row { display: flex; align-items: center; gap: var(--gap, 10px); flex-wrap: wrap; }
 .spread { justify-content: space-between; }
 .grow { flex: 1; min-width: 0; }
-.grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
-.grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
-.grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; }
+.grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
+.grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
 @media (max-width: 1180px) { .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .grid-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 700px) { .grid-4, .grid-3, .grid-2 { grid-template-columns: 1fr; } }
 @media (max-width: 700px) { .grid-4:has(> .stat) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; } .stat { padding: 14px; } .stat .v { font-size: 26px; } .stat .spark { display: none; } }
@@ -155,10 +156,6 @@ html[data-theme=dark] .btn-ok { color: #08200a; }
 /* ───────── Cards ───────── */
 .card { position: relative; border-radius: var(--r-l); border: 1px solid var(--line); background: var(--panel); box-shadow: var(--shadow-s);
   isolation: isolate; transition: transform .45s var(--ease), border-color .35s, box-shadow .45s var(--ease); }
-/* Soft light that follows the pointer (set by ffSpotlight). */
-.card::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; opacity: 0; transition: opacity .4s; pointer-events: none;
-  background: radial-gradient(380px circle at var(--mx, 50%) var(--my, 50%), var(--glow-saffron), transparent 55%); }
-.card:hover::before { opacity: 1; }
 .card:hover { box-shadow: var(--shadow); border-color: var(--line-2); }
 .card-pad { padding: 20px; }
 .card-head { display: flex; align-items: center; gap: 12px; padding: 16px 20px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
@@ -265,6 +262,11 @@ html[data-theme=dark] .tabs button[aria-selected=true], html[data-theme=dark] .t
 .table td { padding: 13px 16px; border-bottom: 1px solid var(--line); transition: background .25s; vertical-align: middle; }
 .table tbody tr:last-child td { border-bottom: 0; }
 .table tbody tr:hover td { background: var(--panel-2); }
+.table-ink th { background: #12141a; color: rgba(255,255,255,.92); font-size: 11px; text-transform: uppercase; letter-spacing: .05em; font-weight: 600;
+  border-bottom: 0; padding-top: 12px; padding-bottom: 12px; }
+html[data-theme=dark] .table-ink th { background: #23262f; }
+.table-ink th:first-child { border-radius: 10px 0 0 10px; }
+.table-ink th:last-child { border-radius: 0 10px 10px 0; }
 .table th[scope=row] { font-size: 13px; color: var(--muted); padding: 13px 16px; font-weight: 500; border-bottom: 1px solid var(--line); }
 
 /* ───────── Pipeline stepper ───────── */

@@ -26,7 +26,6 @@ import { SpotlightDirective } from '../shared/motion';
     <div class="stack">
       <div class="reveal">
         <h1 class="h1"><span class="grad">Approvals</span></h1>
-        <p class="sub">Workflows sent to you before they go live. Open one to see its map, steps and test run.</p>
       </div>
       @if (session.loaded() && !session.isApprover()) {
         <ff-alert kind="info" title="Only approvers can decide on workflows">Ask your administrator for the Approver role.</ff-alert>

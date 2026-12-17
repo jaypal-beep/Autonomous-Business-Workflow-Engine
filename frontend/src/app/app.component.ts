@@ -13,20 +13,18 @@ import { TopbarComponent } from './shared/topbar.component';
   imports: [RouterOutlet, IconComponent, SidebarComponent, TopbarComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: `
-    /* The whole app sits in one rounded frame on a soft canvas. */
-    :host { display: block; padding: 14px; min-height: 100vh; }
-    .app { position: relative; display: grid; grid-template-columns: 252px minmax(0, 1fr); gap: 14px; min-height: calc(100vh - 28px);
-      padding: 12px; border-radius: 30px; background: var(--frame); border: 1px solid var(--frame-line);
-      box-shadow: 0 1px 0 rgba(255,255,255,.6) inset, 0 40px 80px -50px rgba(15,18,30,.35); }
-    main { padding: 0 6px 48px 0; min-width: 0; outline: none; }
+    /* Standard admin layout: sidebar fixed to the left edge at full height; content area with one gutter size. */
+    :host { display: block; min-height: 100vh; --sidebar: 264px; --gutter: 28px; }
+    ff-sidebar { position: fixed; inset: 0 auto 0 0; width: var(--sidebar); z-index: 30; }
+    .app { min-height: 100vh; }
+    main { margin-left: var(--sidebar); padding: 0 var(--gutter) 48px; min-width: 0; outline: none; }
     .scrim { display: none; }
     @media (max-width: 900px) {
-      :host { padding: 0; }
-      .app { grid-template-columns: minmax(0, 1fr); border-radius: 0; border: 0; padding: 10px; min-height: 100vh; }
-      main { padding: 0 0 40px; }
-      ff-sidebar { position: fixed; inset: 10px auto 10px 10px; width: min(290px, 84vw); transform: translateX(-110%); transition: transform .45s var(--ease); z-index: 30; }
+      :host { --gutter: 16px; }
+      main { margin-left: 0; }
+      ff-sidebar { width: min(290px, 84vw); transform: translateX(-105%); transition: transform .45s var(--ease); z-index: 40; }
       ff-sidebar.open { transform: none; box-shadow: var(--shadow-l); }
-      .scrim { display: block; position: fixed; inset: 0; z-index: 25; background: rgba(10,12,18,.35); backdrop-filter: blur(3px); }
+      .scrim { display: block; position: fixed; inset: 0; z-index: 35; background: rgba(10,12,18,.35); backdrop-filter: blur(3px); }
     }
   `,
   template: `

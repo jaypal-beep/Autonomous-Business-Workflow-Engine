@@ -1,6 +1,6 @@
 // DEV-ONLY: swapped in for src/dev-stub.ts by the "preview" configuration (angular.json fileReplacements), which
 // only `npm run preview` uses. It answers the API from fixture data, with no sign-in, so screens can be checked on a
-// machine without Keycloak/PostgreSQL. Pick a role with ?as=owner|approver|clerk|applicant before the #.
+// machine without Keycloak/PostgreSQL. Pick a role with ?as=owner|approver|admin|auditor|clerk|applicant before the #.
 import type { TaskItem } from '../src/app/core/api';
 import { keycloak } from '../src/app/core/auth';
 import fixture from '../preview/fixture-trade-licence.json';
@@ -12,6 +12,8 @@ const PEOPLE: Record<string, Json> = {
   approver: { username: 'meena', name: 'Meena Shah', roles: ['APPROVER'], groups: ['DEPUTY_COMMISSIONER'] },
   clerk: { username: 'amit', name: 'Amit Desai', roles: ['PARTICIPANT'], groups: ['CLERK'] },
   applicant: { username: 'priya', name: 'Priya Joshi', roles: ['PARTICIPANT'], groups: ['APPLICANT'] },
+  admin: { username: 'nisha', name: 'Nisha Rao', roles: ['ADMIN'], groups: [] },
+  auditor: { username: 'kavita', name: 'Kavita Rao', roles: ['AUDITOR'], groups: [] },
 };
 
 export async function installStub(): Promise<boolean> {
@@ -65,17 +67,33 @@ export async function installStub(): Promise<boolean> {
     { key: 'gujaratiNames', label: 'Gujarati name required for every step', description: 'Citizen-facing steps must have a Gujarati name.', value: false },
   ];
   const ai = { provider: 'OpenAI', model: 'gpt-4.1', keyConfigured: true, gujarati: true, autoFix: true, maxSteps: 30 };
+  const audit = () => [
+      { at: now(), actor: 'Meena Shah', action: 'approved', target: 'Birth Certificate v4', detail: 'Looks right.' },
+      { at: now(), actor: 'Rakesh Patel', action: 'sent for approval', target: 'Trade Licence v2', detail: 'Added fire NOC for big shops.' },
+      { at: '2026-12-17T08:30:00+05:30', actor: 'Nisha Rao', action: 'changed policy', target: 'Longest time limit', detail: '45 → 30 days' },
+      { at: '2026-12-16T18:10:00+05:30', actor: 'Rakesh Patel', action: 'made live', target: 'New Water Connection v6', detail: null },
+      { at: '2026-12-16T16:00:00+05:30', actor: 'Nisha Rao', action: 'turned off access for', target: 'Vikram Joshi', detail: 'On leave' },
+      { at: '2026-12-16T11:20:00+05:30', actor: 'Forge AI', action: 'drafted', target: 'Building Permission v1', detail: 'gpt-4.1, 7.2 s' },
+      { at: '2026-12-15T10:05:00+05:30', actor: 'Meena Shah', action: 'returned', target: 'Property Name Transfer v2', detail: 'Add a 30-day objection period.' },
+  ];
   let tasks: TaskItem[] = who === 'applicant' ? [applyTask] : [task];
 
   const routes: Record<string, () => unknown> = {
     'GET /api/me': () => me,
     'GET /api/public/status': () => ({ database: 'UP', workflowEngine: 'UP', aiService: 'UP' }),
     'GET /api/v1/processes': () => [
-      { key: 'trade_licence', name: 'Trade Licence', status: v['status'], updated_at: now(), latest_version: v['version'], live_version: v['liveVersion'] ?? null },
-      { key: 'birth_certificate', name: 'Birth Certificate', status: 'LIVE', updated_at: '2026-12-15T16:05:00+05:30', latest_version: 4, live_version: 4 },
-      { key: 'building_permission', name: 'Building Permission', status: 'PENDING_APPROVAL', updated_at: '2026-12-16T11:20:00+05:30', latest_version: 3, live_version: null },
-      { key: 'water_connection', name: 'New Water Connection', status: 'LIVE', updated_at: '2026-12-12T09:40:00+05:30', latest_version: 6, live_version: 6 },
-      { key: 'property_mutation', name: 'Property Name Transfer', status: 'RETURNED', updated_at: '2026-12-16T17:02:00+05:30', latest_version: 2, live_version: null },
+      { key: 'trade_licence', name: 'Trade Licence', status: v['status'], updated_at: now(), latest_version: v['version'], live_version: v['liveVersion'] ?? null,
+        owner: 'Rakesh Patel', last_deployed_at: v['status'] === 'LIVE' ? now() : null },
+      { key: 'birth_certificate', name: 'Birth Certificate', status: 'LIVE', updated_at: '2026-12-15T16:05:00+05:30', latest_version: 4, live_version: 4,
+        owner: 'Rakesh Patel', last_deployed_at: '2026-12-15T16:05:00+05:30' },
+      { key: 'building_permission', name: 'Building Permission', status: 'PENDING_APPROVAL', updated_at: '2026-12-16T11:20:00+05:30', latest_version: 3, live_version: null,
+        owner: 'Kiran Shah', last_deployed_at: null },
+      { key: 'water_connection', name: 'New Water Connection', status: 'LIVE', updated_at: '2026-12-12T09:40:00+05:30', latest_version: 6, live_version: 6,
+        owner: 'Kiran Shah', last_deployed_at: '2026-12-12T09:40:00+05:30' },
+      { key: 'property_mutation', name: 'Property Name Transfer', status: 'RETURNED', updated_at: '2026-12-16T17:02:00+05:30', latest_version: 2, live_version: null,
+        owner: 'Rakesh Patel', last_deployed_at: null },
+      { key: 'property_tax', name: 'Property Tax Assessment', status: 'RETIRED', updated_at: '2026-11-28T12:00:00+05:30', latest_version: 3, live_version: null,
+        owner: 'Kiran Shah', last_deployed_at: '2026-10-02T10:00:00+05:30' },
     ],
     'GET /api/v1/processes/trade_licence/latest': () => v,
     'POST /api/v1/processes/generate': () => v,
@@ -95,9 +113,27 @@ export async function installStub(): Promise<boolean> {
     'POST /api/v1/processes/trade_licence/submit': () => { v['status'] = 'PENDING_APPROVAL'; v['approval'] = approval('PENDING'); return { status: 'PENDING_APPROVAL' }; },
     'POST /api/v1/approvals/7/decision': () => { v['status'] = 'APPROVED'; v['approval'] = approval('APPROVED', 'Looks right.'); return { status: 'APPROVED' }; },
     'POST /api/v1/processes/trade_licence/go-live': () => { v['status'] = 'LIVE'; v['liveVersion'] = v['version']; return { processKey: 'trade_licence', version: v['version'] }; },
-    'GET /api/v1/approvals': () => (v['status'] === 'PENDING_APPROVAL'
-      ? [{ id: 7, processKey: 'trade_licence', processName: 'Trade Licence', version: v['version'], maker: 'rakesh', makerComment: 'Added fire NOC for big shops.', submittedAt: now(), testStatus: 'PASSED' }]
-      : []),
+    'GET /api/v1/approvals': () => [
+      ...(v['status'] === 'PENDING_APPROVAL'
+        ? [{ id: 7, processKey: 'trade_licence', processName: 'Trade Licence', version: v['version'], maker: 'rakesh', makerComment: 'Added fire NOC for big shops.', submittedAt: now(), testStatus: 'PASSED' }]
+        : []),
+      { id: 6, processKey: 'building_permission', processName: 'Building Permission', version: 3, maker: 'rakesh', makerComment: 'Split site visit by zone.', submittedAt: '2026-12-14T11:20:00+05:30', testStatus: 'PASSED' },
+    ],
+    'GET /api/v1/insights': () => ({
+      scope: who === 'owner' && !(me['roles'] as string[]).includes('ADMIN') ? 'OWN' : 'ALL',
+      configTime: { medianHours: v['status'] === 'LIVE' ? 1.4 : 1.6, targetHours: 2 },
+      firstPass: { passed: 6, total: 7 },
+      deployments30d: v['status'] === 'LIVE' ? 5 : 4,
+      rejections30d: 1,
+      processes: [
+        { key: 'trade_licence', name: 'Trade Licence', configHours: v['status'] === 'LIVE' ? 1.2 : null, lastDeployedAt: v['status'] === 'LIVE' ? now() : null },
+        { key: 'birth_certificate', name: 'Birth Certificate', configHours: 1.4, lastDeployedAt: '2026-12-15T16:05:00+05:30' },
+        { key: 'building_permission', name: 'Building Permission', configHours: null, lastDeployedAt: null },
+        { key: 'water_connection', name: 'New Water Connection', configHours: 1.8, lastDeployedAt: '2026-12-12T09:40:00+05:30' },
+        { key: 'property_mutation', name: 'Property Name Transfer', configHours: null, lastDeployedAt: null },
+      ],
+      activity: audit().slice(0, 8),
+    }),
     'GET /api/v1/services': () => [{ key: 'trade_licence', name: 'Trade Licence', nameGu: 'વેપાર લાઇસન્સ', version: 2 }],
     'POST /api/v1/services/trade_licence/start': () => ({ applicationId: 'a-3', reference: 'TL-2026-00003' }),
     'GET /api/v1/applications/mine': () => [
@@ -128,15 +164,7 @@ export async function installStub(): Promise<boolean> {
     'PUT /api/v1/admin/policies': () => policies,
     'GET /api/v1/admin/ai-settings': () => ai,
     'PUT /api/v1/admin/ai-settings': () => ai,
-    'GET /api/v1/admin/audit': () => [
-      { at: now(), actor: 'Meena Shah', action: 'approved', target: 'Birth Certificate v4', detail: 'Looks right.' },
-      { at: now(), actor: 'Rakesh Patel', action: 'sent for approval', target: 'Trade Licence v2', detail: 'Added fire NOC for big shops.' },
-      { at: '2026-12-17T08:30:00+05:30', actor: 'Nisha Rao', action: 'changed policy', target: 'Longest time limit', detail: '45 → 30 days' },
-      { at: '2026-12-16T18:10:00+05:30', actor: 'Rakesh Patel', action: 'made live', target: 'New Water Connection v6', detail: null },
-      { at: '2026-12-16T16:00:00+05:30', actor: 'Nisha Rao', action: 'turned off access for', target: 'Vikram Joshi', detail: 'On leave' },
-      { at: '2026-12-16T11:20:00+05:30', actor: 'Forge AI', action: 'drafted', target: 'Building Permission v1', detail: 'gpt-4.1, 7.2 s' },
-      { at: '2026-12-15T10:05:00+05:30', actor: 'Meena Shah', action: 'returned', target: 'Property Name Transfer v2', detail: 'Add a 30-day objection period.' },
-    ],
+    'GET /api/v1/admin/audit': () => audit(),
     'GET /api/v1/tasks': () => tasks,
     'GET /api/v1/tasks/t-1': () => ({
       task, application: [{ key: 'applicantName', label: 'Applicant name', value: 'Priya Joshi' }, { key: 'shopArea', label: 'Shop area (sq ft)', value: 650 }],

@@ -29,7 +29,6 @@ import { MagneticDirective, SpotlightDirective, confetti } from '../shared/motio
     <div class="stack">
       <div class="reveal">
         <h1 class="h1"><span class="grad">Citizen services</span></h1>
-        <p class="sub">Apply for a live service, then follow your application here. <span class="gu" lang="gu">સેવા માટે અરજી કરો</span></p>
       </div>
       @if (started(); as s) {
         <ff-alert kind="success" title="Application {{ s }} started">Your first step is waiting in <a routerLink="/tasks" class="link">My tasks</a>.</ff-alert>

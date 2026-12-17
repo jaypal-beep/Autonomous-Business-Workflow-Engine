@@ -32,6 +32,10 @@ export type VersionRow = { number: number; cause: string; status: string; author
 export type Turn = { role: 'USER' | 'ASSISTANT'; text: string; version: number | null; at: string };
 export type ProcessRow = {
   key: string; name: string; status: string; updated_at: string; latest_version: number | null; live_version?: number | null;
+  /** Display name of the process owner (SRS S-02). Optional until the backend sends it. */
+  owner?: string | null;
+  /** When any version was last made live (SRS FR-016). Optional until the backend sends it. */
+  last_deployed_at?: string | null;
 };
 export type ApprovalItem = {
   id: number; processKey: string; processName: string; version: number; maker: string;
@@ -49,11 +53,30 @@ export type ApplicationItem = {
 export type Me = { username: string; name: string; roles: string[]; groups: string[] };
 export type Status = Record<string, string>;
 
+/**
+ * KPIs for the Overview (SRS FR-016 / S-10). Owners get their own workflows (scope OWN); admins, auditors and
+ * approvers get every workflow (scope ALL). Counts cover the last 30 days. Contract: docs/handoff/insights-api.md.
+ */
+export type ProcessInsight = { key: string; name: string; configHours: number | null; lastDeployedAt: string | null };
+export type Insights = {
+  scope: 'OWN' | 'ALL';
+  /** Median hours from first description to live, over workflows that went live. Target from the SRS: 2 h. */
+  configTime: { medianHours: number | null; targetHours: number };
+  /** Drafts that passed the checks on the first try / drafts checked. */
+  firstPass: { passed: number; total: number };
+  deployments30d: number;
+  rejections30d: number;
+  processes: ProcessInsight[];
+  /** Latest audit events the user may see, newest first (max 8). */
+  activity: AuditEvent[];
+};
+
 export const getMe = () => api<Me>('/api/me');
 export const listProcesses = () => api<ProcessRow[]>('/api/v1/processes');
 export const getLatest = (key: string) => api<VersionView>(`/api/v1/processes/${encodeURIComponent(key)}/latest`);
 export const generate = (description: string, language: 'en' | 'gu') =>
   api<VersionView>('/api/v1/processes/generate', { method: 'POST', body: JSON.stringify({ description, language }) });
+export const getInsights = () => api<Insights>('/api/v1/insights');
 export const getStatus = () => fetch('/api/public/status').then((r) => r.json() as Promise<Status>);
 
 const p = (key: string) => `/api/v1/processes/${encodeURIComponent(key)}`;
@@ -88,9 +111,23 @@ export const roleLabel = (role: string | null | undefined) =>
 const dateFmt = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
 const dateTimeFmt = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 export const fmtDate = (iso: string | null | undefined) => (iso ? dateFmt.format(new Date(iso)) : '-');
+/** "just now", "25 min ago", "3 h ago", "2 days ago". */
+export const fmtAgo = (iso: string | null | undefined, now = Date.now()) => {
+  if (!iso) return '-';
+  const m = Math.max(0, Math.round((now - new Date(iso).getTime()) / 60000));
+  if (m < 1) return 'just now';
+  if (m < 60) return `${m} min ago`;
+  const h = Math.round(m / 60);
+  if (h < 24) return `${h} h ago`;
+  const d = Math.round(h / 24);
+  return `${d} day${d === 1 ? '' : 's'} ago`;
+};
+/** 0.75 → "45 min", 1.8 → "1.8 h", 30 → "1.3 days". */
+export const fmtHours = (h: number | null | undefined) =>
+  h == null ? '-' : h < 1 ? `${Math.round(h * 60)} min` : h < 24 ? `${+h.toFixed(1)} h` : `${+(h / 24).toFixed(1)} days`;
 export const fmtDateTime = (iso: string | null | undefined) => (iso ? dateTimeFmt.format(new Date(iso)) : '-');
 
-// ───────── Master admin (backend endpoints to be added; see docs/handoff) ─────────
+// ───────── Master admin (backend endpoints to be added; see docs/handoff/insights-api.md) ─────────
 export type AdminUser = {
   id: string; name: string; email: string; roles: string[]; department: string; lastActive: string | null; active: boolean;
 };

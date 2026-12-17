@@ -47,7 +47,7 @@ const EXAMPLES = ['Give the clerk 1 day instead of 2', 'Add a fee payment step f
     <section class="card" aria-labelledby="chat-title" ffSpotlight>
       <div class="card-head">
         <span class="orb"><ff-icon name="ai" /></span>
-        <div><h2 id="chat-title" class="h3">Forge AI</h2><p class="tiny muted">Describe a change in English or ગુજરાતી</p></div>
+        <div><h2 id="chat-title" class="h3">Forge AI</h2></div>
       </div>
 
       <ul #list class="msgs" aria-label="Conversation" aria-live="polite">

@@ -9,44 +9,59 @@ import { IconComponent } from './icon.component';
   selector: 'ff-topbar',
   imports: [RouterLink, IconComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { '(document:keydown)': 'key($event)', '(document:click)': 'outside($event)' },
+  host: { '(document:keydown)': 'key($event)', '(document:click)': 'outside($event)', '(window:scroll)': 'onScroll()', '[class.scrolled]': 'scrolled()' },
   styles: `
-    :host { display: flex; align-items: center; gap: 12px; margin-bottom: 26px; }
+    /* Sticky header: same height as the sidebar's brand row, full width of the content area, hairline underneath. */
+    :host { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 10px; height: 72px;
+      margin: 0 calc(-1 * var(--gutter)) 28px; padding: 0 var(--gutter);
+      background: color-mix(in srgb, var(--panel) 88%, transparent); backdrop-filter: blur(14px) saturate(1.4);
+      border-bottom: 1px solid var(--line); transition: box-shadow .3s; }
+    :host(.scrolled) { box-shadow: 0 10px 24px -20px rgba(15,18,30,.45); }
     .menu { display: none; }
     @media (max-width: 900px) { .menu { display: grid; } }
-    form.search { flex: 1; max-width: 460px; display: flex; align-items: center; gap: 10px; padding: 0 12px 0 14px; border-radius: 12px; border: 1px solid var(--line);
-      background: var(--panel-2); color: var(--dim); transition: border-color .3s, box-shadow .3s; }
-    form.search:hover, form.search:focus-within { border-color: var(--line-2); box-shadow: 0 0 0 4px rgba(139,108,255,.1); }
-    form.search input { flex: 1; min-width: 0; border: 0; background: none; outline: none; padding: 11px 0; color: var(--text); }
+    form.search { flex: 1; max-width: 420px; display: flex; align-items: center; gap: 10px; padding: 0 8px 0 16px; border-radius: 99px; border: 1px solid var(--line);
+      background: var(--panel); color: var(--dim); box-shadow: var(--shadow-s); transition: border-color .3s, box-shadow .3s; }
+    form.search:hover { border-color: var(--line-2); }
+    form.search:focus-within { border-color: var(--text); box-shadow: 0 0 0 4px var(--panel-3); }
+    form.search input { flex: 1; min-width: 0; border: 0; background: none; outline: none; padding: 10px 0; color: var(--text); }
     form.search input::placeholder { color: var(--dim); }
-    kbd { font: 600 11px var(--f-body); padding: 2px 7px; border-radius: 6px; border: 1px solid var(--line-2); color: var(--muted); white-space: nowrap; }
+    kbd { font: 600 11px var(--f-body); padding: 3px 8px; border-radius: 99px; background: var(--panel-2); border: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
     .spacer { flex: 1; }
+    .ask { padding: 8px 16px; }
+    .ask, .icon-btn, .me { flex: none; }
+    form.search { min-width: 0; }
     .bell-wrap { position: relative; }
-    .pop { position: absolute; right: 0; top: calc(100% + 10px); width: 300px; padding: 8px; border-radius: 18px; border: 1px solid var(--line-2); z-index: 40;
-      background: var(--panel-solid); box-shadow: 0 24px 60px -20px rgba(0,0,0,.6); animation: ff-pop .35s var(--spring); }
-    .pop a { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 12px; text-decoration: none; color: var(--text); transition: background .25s; }
-    .pop a:hover { background: var(--panel-3); }
-    .pop .ic { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; background: rgba(255,154,60,.14); color: var(--saffron-2); flex: none; }
-    .pop .ic.v { background: rgba(139,108,255,.14); color: var(--violet-2); }
+    .pop { position: absolute; right: 0; top: calc(100% + 10px); width: 300px; padding: 8px; border-radius: 20px; border: 1px solid var(--line); z-index: 40;
+      background: var(--panel-solid); box-shadow: var(--shadow-l); animation: ff-pop .35s var(--spring); }
+    .pop a { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 14px; text-decoration: none; color: var(--text); transition: background .25s; }
+    .pop a:hover { background: var(--panel-2); }
+    .pop .ic { width: 34px; height: 34px; border-radius: 11px; display: grid; place-items: center; background: var(--warn-bg); color: var(--warn); flex: none; }
+    .pop .ic.v { background: rgba(122,92,255,.12); color: var(--violet-2); }
     .theme { overflow: hidden; }
     .theme ff-icon { position: absolute; transition: transform .6s var(--spring), opacity .35s; }
-    .theme .moon { opacity: 0; transform: rotate(-90deg) scale(.4); }
-    :host-context(html[data-theme=light]) .theme .sun { opacity: 0; transform: rotate(90deg) scale(.4); }
-    :host-context(html[data-theme=light]) .theme .moon { opacity: 1; transform: none; }
-    .theme:hover .sun { transform: rotate(45deg); }
+    .theme .sun { opacity: 0; transform: rotate(90deg) scale(.4); }
+    :host-context(html[data-theme=dark]) .theme .sun { opacity: 1; transform: none; }
+    :host-context(html[data-theme=dark]) .theme .moon { opacity: 0; transform: rotate(-90deg) scale(.4); }
+    .theme:hover .moon { transform: rotate(-20deg); }
+    .me { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; font: 600 13px var(--f-display); color: #fff; flex: none;
+      background: linear-gradient(150deg, #ffb36b, #ff7fb5 50%, #8b6cff); box-shadow: 0 0 0 3px var(--panel), 0 6px 16px -8px rgba(15,18,30,.5); }
+    @media (max-width: 640px) { :host { gap: 8px; } .ask span, kbd, .me { display: none; } .ask { padding: 0; width: 40px; height: 40px; } }
   `,
   template: `
     <button type="button" class="icon-btn menu" aria-label="Open menu" (click)="menu.emit()"><ff-icon name="menu" /></button>
     <form class="search" role="search" (submit)="search($event)">
       <ff-icon name="search" [size]="16" />
-      <input #q type="search" aria-label="Search workflows" placeholder="Search workflows…" />
+      <input #q type="search" aria-label="Search workflows" placeholder="Search workflows, tasks…" />
       <kbd>Ctrl K</kbd>
     </form>
     <span class="spacer"></span>
+    @if (session.isOwner()) {
+      <a routerLink="/new" class="btn btn-ai ask" aria-label="Ask Forge AI to draft a workflow"><ff-icon name="sparkle" [size]="16" /><span>Ask Forge AI</span></a>
+    }
     <div class="bell-wrap">
       <button type="button" class="icon-btn" [attr.aria-expanded]="open()" aria-haspopup="true"
         [attr.aria-label]="'Notifications, ' + total() + ' waiting'" (click)="open.set(!open())">
-        <ff-icon name="bell" />@if (total()) { <span class="dot"></span> }
+        <ff-icon name="bell" [size]="18" />@if (total()) { <span class="dot"></span> }
       </button>
       @if (open()) {
         <div class="pop" role="menu">
@@ -63,10 +78,11 @@ import { IconComponent } from './icon.component';
         </div>
       }
     </div>
-    <button #theme type="button" class="icon-btn theme" [attr.aria-label]="session.dark() ? 'Switch to light theme' : 'Switch to dark theme'"
+    <button type="button" class="icon-btn theme" [attr.aria-label]="session.dark() ? 'Switch to light theme' : 'Switch to dark theme'"
       (click)="toggle($event)">
-      <ff-icon class="sun" name="sun" [size]="19" /><ff-icon class="moon" name="moon" />
+      <ff-icon class="sun" name="sun" [size]="18" /><ff-icon class="moon" name="moon" [size]="17" />
     </button>
+    @if (session.me()) { <span class="me" [title]="session.displayName()" aria-hidden="true">{{ session.initials() }}</span> }
   `,
 })
 export class TopbarComponent {
@@ -75,8 +91,12 @@ export class TopbarComponent {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   readonly menu = output<void>();
   protected readonly open = signal(false);
+  /** Shows a hairline under the header once the page scrolls. */
+  protected readonly scrolled = signal(false);
   protected readonly total = () => this.session.taskCount() + (this.session.isApprover() ? this.session.approvalCount() : 0);
   private readonly q = viewChild.required<ElementRef<HTMLInputElement>>('q');
+
+  protected onScroll() { this.scrolled.set(window.scrollY > 4); }
 
   protected key(e: KeyboardEvent) {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); this.q().nativeElement.focus(); }

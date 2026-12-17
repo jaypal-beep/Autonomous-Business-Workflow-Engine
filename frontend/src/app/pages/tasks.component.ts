@@ -34,7 +34,6 @@ import { CountDirective, SpotlightDirective } from '../shared/motion';
       <div class="page-head">
         <div class="reveal">
           <h1 class="h1"><span class="grad">My tasks</span></h1>
-          <p class="sub">Steps waiting for you{{ teams() ? ' or your team (' + teams() + ')' : '' }}.</p>
         </div>
         @if (rows(); as rows) {
           <div class="row reveal" style="--i:1">

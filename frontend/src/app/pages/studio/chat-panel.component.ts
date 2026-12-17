@@ -14,40 +14,54 @@ const EXAMPLES = ['Give the clerk 1 day instead of 2', 'Add a fee payment step f
   imports: [AlertComponent, IconComponent, SpotlightDirective],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: `
-    :host { display: block; position: sticky; top: 18px; }
-    .card { display: flex; flex-direction: column; min-height: 460px; }
+    /* Full-height column that stays in view: viewport minus the 72px top bar and the gaps above and below. */
+    :host { display: block; position: sticky; top: 92px; height: calc(100vh - 112px); min-height: 520px; }
+    .card { display: flex; flex-direction: column; height: 100%; }
+    @media (max-width: 1180px) { :host { position: static; height: 640px; } }
+    .card-head { padding: 16px 18px; border-bottom: 1px solid var(--line); gap: 12px; }
     .orb { width: 36px; height: 36px; border-radius: 12px; display: grid; place-items: center; color: #fff; flex: none;
-      background: linear-gradient(135deg, #8b6cff, #4a3bd6); box-shadow: 0 0 22px rgba(139,108,255,.6); }
-    .msgs { flex: 1; padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; overflow: auto; max-height: 380px; min-height: 160px; }
-    .msg { max-width: 92%; padding: 10px 14px; border-radius: 16px; font-size: 13px; animation: ff-pop .5s var(--spring); }
-    .msg.me { align-self: flex-end; background: linear-gradient(135deg, rgba(255,154,60,.22), rgba(255,154,60,.1)); border: 1px solid rgba(255,154,60,.32); border-bottom-right-radius: 5px; }
-    .msg.ai { align-self: flex-start; background: rgba(139,108,255,.1); border: 1px solid rgba(139,108,255,.26); border-bottom-left-radius: 5px; }
+      background: linear-gradient(140deg, #ff9f5a, #ff6fa8 55%, #8b6cff); }
+    .lang { margin-left: auto; }
+    .msgs { flex: 1; padding: 18px; display: flex; flex-direction: column; gap: 12px; overflow: auto; min-height: 160px; list-style: none; margin: 0; }
+    .msg { max-width: 88%; padding: 10px 14px; border-radius: 16px; font-size: 13px; line-height: 1.5; animation: ff-pop .5s var(--spring); }
+    .msg.me { align-self: flex-end; background: var(--ink); color: var(--ink-text); border-bottom-right-radius: 5px; }
+    .msg.me small { color: inherit; opacity: .6; }
+    .msg.ai { align-self: flex-start; background: var(--panel-2); border: 1px solid var(--line); border-bottom-left-radius: 5px; }
     .msg small { display: block; color: var(--dim); font-size: 11px; margin-bottom: 2px; }
     .typing { display: inline-flex; gap: 4px; padding: 4px 0; }
     .typing i { width: 6px; height: 6px; border-radius: 50%; background: var(--violet-2); animation: ff-bounce 1s infinite; }
     .typing i:nth-child(2) { animation-delay: .15s; } .typing i:nth-child(3) { animation-delay: .3s; }
     @keyframes ff-bounce { 40% { transform: translateY(-5px); opacity: .5; } }
-    .suggest { display: flex; gap: 8px; flex-wrap: wrap; padding: 0 18px 12px; }
-    .suggest button { padding: 7px 12px; border-radius: 99px; font-size: 12px; border: 1px solid var(--line-2); color: var(--muted); background: var(--panel-2); text-align: left;
+    .suggest { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px 10px; border-top: 1px solid var(--line); }
+    .sg-h { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--dim); padding: 0 6px 4px; }
+    .sg-ic { width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center; flex: none; color: #7a5cff; background: rgba(122,92,255,.1); }
+    .sg-t { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .sg-go { color: var(--dim); opacity: 0; transform: translateX(-4px); transition: opacity .2s, transform .25s var(--spring); }
+    .suggest button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 6px 8px 6px 6px; border-radius: 12px; font: 500 12.5px var(--f-body); border: 1px solid transparent; color: var(--text); background: transparent; text-align: left; cursor: pointer;
       transition: all .3s var(--spring); }
-    .suggest button:hover { color: var(--text); border-color: var(--violet); background: rgba(139,108,255,.14); transform: translateY(-2px); box-shadow: 0 8px 20px -8px rgba(139,108,255,.7); }
+    .suggest button:hover:not([disabled]) { background: var(--panel-2); border-color: var(--line); }
+    .suggest button:hover .sg-go { opacity: 1; transform: none; }
+    .suggest button[disabled] { opacity: .5; cursor: default; }
     form { margin: 0 14px 14px; }
-    .ring { padding: 2px; border-radius: 16px; background: linear-gradient(120deg, rgba(255,154,60,.6), rgba(139,108,255,.6), rgba(79,214,255,.5), rgba(255,154,60,.6));
-      background-size: 300% 100%; animation: ff-flowgrad 8s linear infinite; }
-    .box { display: flex; align-items: flex-end; gap: 8px; padding: 6px 6px 6px 14px; border-radius: 14px; background: var(--panel-solid); }
+    .ring { border-radius: 16px; border: 1px solid var(--line-2); background: var(--panel); transition: border-color .25s, box-shadow .25s; }
+    .ring:focus-within { border-color: var(--text); box-shadow: 0 0 0 4px var(--panel-3); }
+    .box { display: flex; align-items: flex-end; gap: 8px; padding: 6px 6px 6px 14px; border-radius: 15px; }
     textarea { flex: 1; background: none; border: 0; color: var(--text); outline: none; resize: none; padding: 8px 0; min-height: 40px; max-height: 140px; line-height: 1.5; }
     textarea::placeholder { color: var(--dim); }
-    .send { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; flex: none; color: #fff; background: linear-gradient(135deg, #8b6cff, #5b45e0);
-      transition: transform .35s var(--spring), box-shadow .3s; }
-    .send:hover { transform: rotate(-12deg) scale(1.08); box-shadow: 0 0 22px rgba(139,108,255,.8); }
+    .send { width: 38px; height: 38px; border-radius: 11px; display: grid; place-items: center; flex: none; border: 0; cursor: pointer; color: var(--ink-text); background: var(--ink);
+      transition: transform .35s var(--spring); }
+    .send:hover { transform: translateX(2px); }
     .send[disabled] { opacity: .5; }
-    .foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; }
   `,
   template: `
     <section class="card" aria-labelledby="chat-title" ffSpotlight>
       <div class="card-head">
         <span class="orb"><ff-icon name="ai" /></span>
         <div><h2 id="chat-title" class="h3">Forge AI</h2></div>
+        <div class="segmented lang" role="group" aria-label="Language of your request">
+          <button type="button" [attr.aria-pressed]="language() === 'en'" (click)="language.set('en')">EN</button>
+          <button type="button" lang="gu" [attr.aria-pressed]="language() === 'gu'" (click)="language.set('gu')">ગુજરાતી</button>
+        </div>
       </div>
 
       <ul #list class="msgs" aria-label="Conversation" aria-live="polite">
@@ -65,8 +79,11 @@ const EXAMPLES = ['Give the clerk 1 day instead of 2', 'Add a fee payment step f
         <div style="padding:0 14px 14px"><ff-alert kind="info" title="Changes are paused">{{ reason }}</ff-alert></div>
       } @else {
         <div class="suggest">
+          <span class="sg-h">Try asking</span>
           @for (x of examples; track x) {
-            <button type="button" [disabled]="busy()" (click)="text.set(x); field.focus()" [attr.lang]="isGu(x) ? 'gu' : null">{{ x }}</button>
+            <button type="button" [disabled]="busy()" (click)="text.set(x); field.focus()" [attr.lang]="isGu(x) ? 'gu' : null">
+              <span class="sg-ic"><ff-icon name="sparkle" [size]="13" /></span><span class="sg-t">{{ x }}</span><ff-icon class="sg-go" name="arrow" [size]="14" />
+            </button>
           }
         </div>
         <form (submit)="send($event)" novalidate>
@@ -77,13 +94,6 @@ const EXAMPLES = ['Give the clerk 1 day instead of 2', 'Add a fee payment step f
               placeholder="Ask Forge AI to change the workflow…" [disabled]="busy()" [attr.lang]="language() === 'gu' ? 'gu' : null"></textarea>
             <button type="submit" class="send" aria-label="Send" [disabled]="busy()"><ff-icon name="send" [size]="17" /></button>
           </div></div>
-          <div class="foot">
-            <div class="segmented" role="group" aria-label="Language of your request">
-              <button type="button" [attr.aria-pressed]="language() === 'en'" (click)="language.set('en')">EN</button>
-              <button type="button" lang="gu" [attr.aria-pressed]="language() === 'gu'" (click)="language.set('gu')">ગુજરાતી</button>
-            </div>
-            <span class="tiny dim">Enter to send · Shift+Enter for a new line</span>
-          </div>
         </form>
       }
     </section>

@@ -34,7 +34,7 @@ const NEXT: Record<string, { who: string; what: string; tone: string }> = {
 };
 /** Starter templates from the SRS; they open "Forge a workflow" pre-filled. */
 const TEMPLATES = [
-  { title: 'Trade licence', icon: 'building', n: 0 }, { title: 'Birth certificate', icon: 'user', n: 1 }, { title: 'Building permission', icon: 'flame', n: 2 },
+  { title: 'Trade licence', icon: 'building', n: 0 }, { title: 'Certificate issue', icon: 'user', n: 1 }, { title: 'Building permission', icon: 'flame', n: 2 }, { title: 'Grievance', icon: 'chat', n: 3 },
 ];
 const VIEW_KEY = 'ff-wf-view';
 

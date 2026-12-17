@@ -47,6 +47,12 @@ export type TaskItem = {
   reference: string; createdAt: string; dueAt: string | null; overdue: boolean; assignee: string | null;
 };
 export type TaskDetail = { task: TaskItem; fields: FormField[]; application: { key: string; label: string; value: unknown }[] };
+/** One application with its route so far (SRS FR-010.4 tracker). */
+export type ApplicationDetail = {
+  id: string; reference: string; processName: string; startedAt: string; finished: boolean; endedAt: string | null;
+  steps: { id: string; name: string; nameGu: string | null; role: string | null; status: 'done' | 'now' | 'next'; at: string | null; by: string | null }[];
+  history: { at: string; who: string; text: string }[];
+};
 export type ApplicationItem = {
   id: string; reference: string; processName: string; startedAt: string; finished: boolean; where: string; endedAt: string | null;
 };
@@ -85,6 +91,9 @@ const post = <T>(path: string, body: unknown = {}) => api<T>(path, { method: 'PO
 export const refine = (key: string, message: string, language: 'en' | 'gu') => post<VersionView>(`${p(key)}/refine`, { message, language });
 export const getVersions = (key: string) => api<VersionRow[]>(`${p(key)}/versions`);
 export const getVersion = (key: string, n: number) => api<VersionView>(`${p(key)}/versions/${n}`);
+/** Manual edit on the map: saves the whole model as a new version (cause MANUAL), checked again like any change. */
+export const saveModel = (key: string, model: VersionView['model']) =>
+  api<VersionView>(`${p(key)}/model`, { method: 'PUT', body: JSON.stringify({ model }) });
 export const restoreVersion = (key: string, n: number) => post<VersionView>(`${p(key)}/versions/${n}/restore`);
 export const getConversation = (key: string) => api<Turn[]>(`${p(key)}/conversation`);
 export const runTest = (key: string) => post<TestRun>(`${p(key)}/test`);
@@ -101,6 +110,9 @@ export const startService = (key: string) =>
 export const myApplications = () => api<ApplicationItem[]>('/api/v1/applications/mine');
 export const listTasks = () => api<TaskItem[]>('/api/v1/tasks');
 export const getTask = (id: string) => api<TaskDetail>(`/api/v1/tasks/${encodeURIComponent(id)}`);
+/** Take a team task so it is assigned to you (SRS FR-010.2). */
+export const claimTask = (id: string) => post<TaskItem>(`/api/v1/tasks/${encodeURIComponent(id)}/claim`);
+export const getApplication = (id: string) => api<ApplicationDetail>(`/api/v1/applications/${encodeURIComponent(id)}`);
 export const completeTask = (id: string, values: Record<string, unknown>) =>
   post<{ status: string }>(`/api/v1/tasks/${encodeURIComponent(id)}/complete`, { values });
 
@@ -130,13 +142,28 @@ export const fmtDateTime = (iso: string | null | undefined) => (iso ? dateTimeFm
 // ───────── Master admin (/api/v1/admin, ADMIN only) ─────────
 export type AdminUser = {
   id: string; name: string; email: string | null; roles: string[]; department: string | null; lastActive: string | null; active: boolean;
+  /** Business roles (role catalogue codes, Keycloak groups), e.g. CLERK. */
+  groups?: string[];
 };
+/** Role catalogue entry (SRS UC-08, data model role_catalogue). */
+export type BusinessRole = { code: string; nameEn: string; nameGu: string | null; active: boolean; users: number };
 /** slaMet: % of tasks with a time limit done on time; null until there are any. */
 export type Department = { id: string; name: string; nameGu: string | null; head: string | null; officers: number; liveServices: number; slaMet: number | null };
 export type RoleRow = { code: string; name: string; users: number; permissions: string[] };
 export type Policy = { key: string; label: string; description: string; value: number | boolean; unit?: string; min?: number; max?: number };
-export type AiSettings = { provider: string; model: string; keyConfigured: boolean; gujarati: boolean; autoFix: boolean; maxSteps: number };
-export type AuditEvent = { at: string; actor: string; action: string; target: string; detail: string | null };
+export type AiSettings = {
+  provider: string; model: string; keyConfigured: boolean; gujarati: boolean; autoFix: boolean; maxSteps: number;
+  /** SRS FR-015: shown only when the server sends them. */
+  temperature?: number; timeoutSec?: number;
+  /** Last 30 days (persona P4: monitor AI usage). Optional. */
+  usage?: { calls: number; tokens: number; avgSeconds: number; failed: number } | null;
+};
+/** SRS §8.2 policy pack, data model policy_rule. */
+export type PolicyRule = { code: string; description: string; severity: 'ERROR' | 'WARNING'; active: boolean };
+export type PolicyPack = { name: string; rules: PolicyRule[] };
+/** SRS FR-015 SLA calendar. workingDays: 0 = Sunday … 6 = Saturday; holidays: ISO dates. */
+export type SlaCalendar = { workingDays: number[]; holidays: { date: string; name: string }[] };
+export type AuditEvent = { at: string; actor: string; action: string; target: string; detail: string | null; version?: number | null; ip?: string | null };
 export type AdminStats = { activeUsers: number; departments: number; liveWorkflows: number; withinSla: number | null };
 
 const A = '/api/v1/admin';
@@ -145,9 +172,21 @@ export const adminUsers = () => api<AdminUser[]>(`${A}/users`);
 export const inviteUser = (u: { name: string; email: string; role: string; department: string }) => post<AdminUser>(`${A}/users`, u);
 export const setUserAccess = (id: string, active: boolean) => post<AdminUser>(`${A}/users/${encodeURIComponent(id)}/access`, { active });
 export const adminRoles = () => api<RoleRow[]>(`${A}/roles`);
+export const updateUser = (id: string, u: { roles: string[]; groups: string[]; department: string }) =>
+  api<AdminUser>(`${A}/users/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(u) });
+export const businessRoles = () => api<BusinessRole[]>(`${A}/business-roles`);
+export const saveBusinessRole = (r: Omit<BusinessRole, 'users'>) =>
+  api<BusinessRole>(`${A}/business-roles/${encodeURIComponent(r.code)}`, { method: 'PUT', body: JSON.stringify(r) });
+/** headUser: the head's username (AdminUser.id). */
+export const saveDepartment = (d: { id: string | null; name: string; nameGu: string | null; headUser: string }) =>
+  d.id ? api<Department>(`${A}/departments/${encodeURIComponent(d.id)}`, { method: 'PUT', body: JSON.stringify(d) }) : post<Department>(`${A}/departments`, d);
 export const adminDepartments = () => api<Department[]>(`${A}/departments`);
 export const adminPolicies = () => api<Policy[]>(`${A}/policies`);
 export const savePolicies = (values: Record<string, number | boolean>) => api<Policy[]>(`${A}/policies`, { method: 'PUT', body: JSON.stringify(values) });
 export const aiSettings = () => api<AiSettings>(`${A}/ai-settings`);
 export const saveAiSettings = (s: Partial<AiSettings>) => api<AiSettings>(`${A}/ai-settings`, { method: 'PUT', body: JSON.stringify(s) });
+export const policyPack = () => api<PolicyPack>(`${A}/policy-pack`);
+export const savePolicyRule = (r: PolicyRule) => api<PolicyRule>(`${A}/policy-pack/${encodeURIComponent(r.code)}`, { method: 'PUT', body: JSON.stringify(r) });
+export const slaCalendar = () => api<SlaCalendar>(`${A}/sla-calendar`);
+export const saveSlaCalendar = (c: SlaCalendar) => api<SlaCalendar>(`${A}/sla-calendar`, { method: 'PUT', body: JSON.stringify(c) });
 export const auditLog = () => api<AuditEvent[]>(`${A}/audit`);

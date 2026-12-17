@@ -16,6 +16,7 @@ import { TextareaComponent } from '../../shared/textarea.component';
 import { ChatPanelComponent } from './chat-panel.component';
 import { HistoryComponent } from './history.component';
 import { TestRunComponent } from './test-run.component';
+import { StepEditorComponent } from './step-editor.component';
 
 const LIFECYCLE = ['Drafted', 'Checked', 'Tested', 'In review', 'Approved', 'Live'];
 const STAGE: Record<string, number> = { DRAFT: 0, CHECKED: 1, RETURNED: 1, TESTED: 2, PENDING_APPROVAL: 3, APPROVED: 4, LIVE: 5 };
@@ -32,7 +33,7 @@ type TabId = 'diagram' | 'steps' | 'checks' | 'test' | 'history';
   imports: [
     AlertComponent, BreadcrumbComponent, DecisionFormComponent, FlowMapComponent, IconComponent, BusyComponent, LoadingComponent,
     CountDirective, MagneticDirective, SpotlightDirective, AiTagComponent, StatusTagComponent, TextareaComponent,
-    ChatPanelComponent, HistoryComponent, TestRunComponent,
+    ChatPanelComponent, HistoryComponent, TestRunComponent, StepEditorComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './studio.component.html',
@@ -52,6 +53,10 @@ export class StudioComponent {
   protected readonly submitting = signal(false);
   protected readonly comment = signal('');
   protected readonly forging = signal<string | null>(null);
+  /** The step open in the manual editor. */
+  protected readonly editing = signal<{ id: string; color: string; num: number } | null>(null);
+  /** Owners edit by hand while the version can still change. */
+  protected readonly canEdit = computed(() => this.owner() && this.v()?.status !== 'PENDING_APPROVAL');
   protected readonly lifecycle = LIFECYCLE;
   protected readonly type = TYPE;
   protected readonly roleLabel = roleLabel;
@@ -81,11 +86,11 @@ export class StudioComponent {
   protected readonly tabs = computed(() => {
     const v = this.v();
     return [
-      { id: 'diagram' as TabId, label: 'Map' },
-      { id: 'steps' as TabId, label: `Steps · ${v?.model.steps.length ?? 0}` },
-      { id: 'checks' as TabId, label: `Checks${v?.issues.length ? ' · ' + v.issues.length : ''}` },
-      { id: 'test' as TabId, label: 'Test run' },
-      { id: 'history' as TabId, label: 'History' },
+      { id: 'diagram' as TabId, label: 'Map', n: null as number | null },
+      { id: 'steps' as TabId, label: 'Steps', n: v?.model.steps.length ?? 0 },
+      { id: 'checks' as TabId, label: 'Checks', n: v?.issues.length || null },
+      { id: 'test' as TabId, label: 'Test run', n: null },
+      { id: 'history' as TabId, label: 'History', n: null },
     ];
   });
 
@@ -134,6 +139,7 @@ export class StudioComponent {
   }
 
   protected onChanged(v: VersionView) {
+    this.editing.set(null);
     this.show(v);
     this.tab.set('diagram');
     queueMicrotask(() => this.map()?.replay());

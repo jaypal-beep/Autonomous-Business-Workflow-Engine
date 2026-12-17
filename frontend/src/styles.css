@@ -321,3 +321,17 @@ html[data-theme=dark] .stage.done .o { color: #08200a; }
 html.theme-vt::view-transition-old(root), html.theme-vt::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
 html.theme-vt::view-transition-old(root) { z-index: 1; }
 html.theme-vt::view-transition-new(root) { z-index: 2; }
+
+/* Scrollbars: thin, rounded, no arrow buttons; the thumb floats inside a transparent track and darkens on hover. */
+:root { --sb-thumb: rgba(17, 20, 30, .18); --sb-thumb-hover: rgba(17, 20, 30, .38); }
+html[data-theme=dark] { --sb-thumb: rgba(255, 255, 255, .16); --sb-thumb-hover: rgba(255, 255, 255, .34); }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--sb-thumb); border-radius: 99px; border: 3px solid transparent; background-clip: padding-box; min-height: 40px; }
+::-webkit-scrollbar-thumb:hover { background-color: var(--sb-thumb-hover); }
+::-webkit-scrollbar-thumb:active { background-color: var(--sb-thumb-hover); border-width: 2px; }
+::-webkit-scrollbar-button, ::-webkit-scrollbar-corner { display: none; background: transparent; }
+/* Firefox has no ::-webkit-scrollbar; use the standard properties there only (Chromium would drop the rules above if these applied). */
+@supports not selector(::-webkit-scrollbar) {
+  * { scrollbar-width: thin; scrollbar-color: var(--sb-thumb) transparent; }
+}

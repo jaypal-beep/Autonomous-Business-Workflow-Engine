@@ -1,24 +1,28 @@
 @if (loadError()) {
   <ff-alert kind="error" title="This workflow couldn't be opened">{{ loadError() }}</ff-alert>
 } @else { @if (v(); as v) {
-  <div class="stack">
+  <div class="shell" [class.solo]="!owner()">
+  <div class="stack main">
     <div class="reveal"><ff-breadcrumb [items]="[{ label: 'Workflows', link: '/workflows' }, { label: v.processName }]" /></div>
 
     <div class="page-head">
-      <div class="reveal" style="--i:1">
-        <h1 class="h1"><span class="grad">{{ v.processName }}</span></h1>
-        <div class="sub">
-          @if (v.model.name_gu) { <span class="gu" lang="gu" style="color:var(--saffron-2)">{{ v.model.name_gu }}</span> }
-          <span class="chip">v{{ v.version }}</span>
-          <ff-status-tag [status]="v.status" />
-          @if (v.source === 'llm') { <ff-ai-tag /> }
-          @if (v.liveVersion && v.liveVersion !== v.version) { <span class="pill pill-ok">v{{ v.liveVersion }} is live</span> }
-          @if (v.createdAt) { <span class="small dim">{{ v.author ? 'by ' + v.author + ', ' : '' }}{{ when(v.createdAt) }}</span> }
+      <div class="hd reveal" style="--i:1">
+        <span class="hd-ic" [class.live]="v.status === 'LIVE'"><ff-icon name="flows" [size]="22" /></span>
+        <div style="min-width:0">
+          <h1 class="h1">{{ v.processName }}</h1>
+          <div class="sub">
+            <span class="v-chip">v{{ v.version }}</span>
+            <ff-status-tag [status]="v.status" />
+            @if (v.source === 'llm') { <ff-ai-tag /> }
+            @if (v.liveVersion && v.liveVersion !== v.version) { <span class="v-chip live">Live v{{ v.liveVersion }}</span> }
+            @if (v.model.name_gu) { <span class="sep"></span><span class="gu" lang="gu">{{ v.model.name_gu }}</span> }
+            @if (v.createdAt) { <span class="sep"></span><span class="meta">{{ v.author ? v.author + ' · ' : '' }}{{ when(v.createdAt) }}</span> }
+          </div>
         </div>
       </div>
 
       <div class="row reveal" style="--i:2">
-        <button type="button" class="btn btn-ghost" (click)="forge()" [disabled]="!!forging()"><ff-icon name="history" />Replay forge</button>
+        <button type="button" class="btn btn-ghost" (click)="forge()" [disabled]="!!forging()" title="Play the forge animation again"><ff-icon name="history" />Replay</button>
         @if (owner()) {
           @if (testable()) {
             <button type="button" class="btn btn-primary" ffMagnetic [attr.aria-disabled]="!canTest() || busy() ? 'true' : null"
@@ -39,15 +43,24 @@
       </div>
     </div>
 
-    <ol class="pipeline reveal" style="--i:3; list-style:none" aria-label="Workflow lifecycle">
-      @for (label of lifecycle; track label; let i = $index; let last = $last) {
-        <li class="stage" [class.done]="i < stage() || (stage() === 5 && i === 5)" [class.now]="i === stage() && stage() !== 5"
-          [attr.aria-current]="i === stage() ? 'step' : null">
-          <span class="o">@if (i < stage() || stage() === 5) { <ff-icon name="check" [size]="14" [stroke]="3" /> } @else { {{ i + 1 }} }</span>{{ label }}
-        </li>
-        @if (!last) { <li class="wire" [class.fill]="i < stage()" aria-hidden="true"><i></i></li> }
-      }
-    </ol>
+    <section class="card summary reveal" style="--i:3" aria-label="Where this version is">
+      <ol class="life" aria-label="Workflow lifecycle">
+        @for (label of lifecycle; track label; let i = $index) {
+          <li [class.done]="i < stage() || stage() === 5" [class.now]="i === stage() && stage() !== 5" [class.back]="v.status === 'RETURNED' && i === stage()"
+            [attr.aria-current]="i === stage() ? 'step' : null">
+            <span class="o">@if (i < stage() || stage() === 5) { <ff-icon name="check" [size]="13" [stroke]="3" /> } @else { {{ i + 1 }} }</span>
+            <span class="l">{{ label }}</span>
+          </li>
+        }
+      </ol>
+    </section>
+    <div class="facts reveal" style="--i:4">
+      <div class="card fact"><span class="fi tile-violet"><ff-icon name="flows" [size]="16" /></span><div><b [ffCount]="stats().steps">0</b><small>Working steps</small></div></div>
+      <div class="card fact"><span class="fi tile-orange"><ff-icon name="clock" [size]="16" /></span><div><b><span [ffCount]="stats().days">0</span><em>days</em></b><small>Time limits</small></div></div>
+      <div class="card fact"><span class="fi tile-blue"><ff-icon name="users" [size]="16" /></span><div><b [ffCount]="stats().roles">0</b><small>Roles</small></div></div>
+      <div class="card fact"><span class="fi" [class.tile-green]="!stats().problems" [class.tile-pink]="stats().problems"><ff-icon name="shield" [size]="16" /></span>
+          <div><b>@if (stats().problems) { {{ stats().problems }}<em>to fix</em> } @else { All<em>passed</em> }</b><small>Checks</small></div></div>
+    </div>
 
     @if (busy()) { <ff-busy [text]="busy() === 'test' ? 'Sending sample applications through the workflow…' : 'Saving…'" /> }
     @if (actionError()) { <ff-alert kind="error" title="That didn't work">{{ actionError() }}</ff-alert> }
@@ -96,48 +109,28 @@
       </section>
     }
 
-    <div class="grid-4">
-      <div class="card stat reveal" style="--i:4" ffSpotlight ffTilt>
-        <div class="k"><ff-icon name="flows" [size]="16" />Working steps</div>
-        <div class="v"><span [ffCount]="stats().steps">0</span></div>
-        <svg class="spark" viewBox="0 0 90 34" aria-hidden="true"><path pathLength="1" d="M0 28 L15 22 L30 25 L45 14 L60 17 L75 8 L90 10" fill="none" stroke="#ff9a3c" stroke-width="2"/></svg>
-      </div>
-      <div class="card stat reveal" style="--i:5" ffSpotlight ffTilt>
-        <div class="k"><ff-icon name="clock" [size]="16" />Time limits, total</div>
-        <div class="v"><span [ffCount]="stats().days">0</span><small>days</small></div>
-        <svg class="spark" viewBox="0 0 90 34" aria-hidden="true"><path pathLength="1" d="M0 10 L15 14 L30 12 L45 20 L60 18 L75 26 L90 24" fill="none" stroke="#8b6cff" stroke-width="2"/></svg>
-      </div>
-      <div class="card stat reveal" style="--i:6" ffSpotlight ffTilt>
-        <div class="k"><ff-icon name="users" [size]="16" />Roles involved</div>
-        <div class="v"><span [ffCount]="stats().roles">0</span></div>
-        <svg class="spark" viewBox="0 0 90 34" aria-hidden="true"><path pathLength="1" d="M0 24 L15 24 L30 16 L45 18 L60 10 L75 12 L90 6" fill="none" stroke="#4fd6ff" stroke-width="2"/></svg>
-      </div>
-      <div class="card stat reveal" style="--i:7" ffSpotlight ffTilt>
-        <div class="k"><ff-icon name="shield" [size]="16" />Checks</div>
-        <div class="v">@if (stats().problems) { <span [ffCount]="stats().problems">0</span><small>to fix</small> } @else { All<small>passed</small> }</div>
-        <svg class="spark" viewBox="0 0 90 34" aria-hidden="true"><path pathLength="1" d="M0 30 L15 26 L30 20 L45 18 L60 12 L75 8 L90 4" fill="none" [attr.stroke]="stats().problems ? '#ff6b8a' : '#34e0a1'" stroke-width="2"/></svg>
-      </div>
-    </div>
-
-    <div class="studio" [class.solo]="!owner()">
-      <section class="card canvas reveal" style="--i:8" ffSpotlight aria-label="Workflow views">
-        <div class="card-head">
-          <h2 class="h3">Process map</h2><span class="chip">BPMN 2.0</span>
-          <div class="tabs" role="tablist" aria-label="Workflow views" style="margin-left:auto">
+    <div class="studio">
+      <section class="card canvas reveal" style="--i:4" aria-label="Workflow views">
+        <div class="vhead">
+          <div class="vtabs" role="tablist" aria-label="Workflow views">
             @for (t of tabs(); track t.id; let i = $index) {
               <button type="button" [id]="'tab-' + t.id" role="tab" [attr.aria-selected]="tab() === t.id" [attr.aria-controls]="'panel-' + t.id"
-                [tabIndex]="tab() === t.id ? 0 : -1" (click)="tab.set(t.id)" (keydown)="onTabKey($event, i)">{{ t.label }}</button>
+                [tabIndex]="tab() === t.id ? 0 : -1" (click)="tab.set(t.id)" (keydown)="onTabKey($event, i)">{{ t.label }}@if (t.n !== null) { <span [class.bad]="t.id === 'checks' && errors().length">{{ t.n }}</span> }</button>
             }
           </div>
+          <span class="bpmn">BPMN 2.0</span>
         </div>
 
-        <div class="panel" [id]="'panel-' + tab()" role="tabpanel" [attr.aria-labelledby]="'tab-' + tab()">
+        <div class="panel" [class.dots]="tab() === 'diagram'" [id]="'panel-' + tab()" role="tabpanel" [attr.aria-labelledby]="'tab-' + tab()">
           @switch (tab()) {
             @case ('diagram') {
               @if (v.bpmnXml) {
-                <ff-flow-map [xml]="v.bpmnXml" [steps]="v.model.steps" />
+                <ff-flow-map [steps]="v.model.steps" [flows]="v.model.flows" [editable]="canEdit()" [selected]="editing()?.id ?? null" (select)="editing.set($event)">@if (v.notes.length) { <span class="notes">{{ v.notes.join(' ') }}</span> }</ff-flow-map>
               } @else {
                 <ff-alert kind="warning" title="No map yet">Fix the problems in Checks and the map will be drawn.</ff-alert>
+              }
+              @if (editing(); as e) {
+                <ff-step-editor [v]="v" [stepId]="e.id" [color]="e.color" [num]="e.num" (saved)="onChanged($event)" (closed)="editing.set(null)" />
               }
               @if (forging(); as line) {
                 <div class="forging" role="status"><div><div class="forge-orb"><span></span></div><p>Forging your workflow</p><small>{{ line }}</small></div></div>
@@ -174,12 +167,12 @@
         </div>
       </section>
 
-      @if (owner()) {
-        <ff-chat-panel class="reveal" style="--i:9" [v]="v" [locked]="chatLock()" (changed)="onChanged($event)" />
-      }
     </div>
 
-    @if (v.notes.length) { <p class="small dim">{{ v.notes.join(' ') }}</p> }
+  </div>
+  @if (owner()) {
+    <ff-chat-panel class="reveal" style="--i:2" [v]="v" [locked]="chatLock()" (changed)="onChanged($event)" />
+  }
   </div>
 } @else {
   <ff-loading label="Loading workflow" />

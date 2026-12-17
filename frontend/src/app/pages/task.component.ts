@@ -1,81 +1,117 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
-import { completeTask, fmtDate, getTask, roleLabel, type FormField, type TaskDetail } from '../core/api';
+import { completeTask, getTask, roleLabel, type FormField, type TaskDetail } from '../core/api';
 import { Session } from '../core/session';
 import { AlertComponent } from '../shared/alert.component';
 import { BreadcrumbComponent } from '../shared/breadcrumb.component';
 import { IconComponent } from '../shared/icon.component';
 import { BusyComponent, LoadingComponent, errorText } from '../shared/loading.component';
-import { MagneticDirective, SpotlightDirective } from '../shared/motion';
+import { roleColor, timeLeft } from '../shared/runtime';
 
 /** One task: what the application says so far, and the form this step needs (generated from the workflow). */
 @Component({
   standalone: true,
   selector: 'ff-task',
-  imports: [AlertComponent, BreadcrumbComponent, IconComponent, BusyComponent, LoadingComponent, MagneticDirective, SpotlightDirective],
+  imports: [AlertComponent, BreadcrumbComponent, IconComponent, BusyComponent, LoadingComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: `
+    .hd { display: flex; align-items: center; gap: 16px; }
+    .hd-ic { width: 52px; height: 52px; border-radius: 16px; display: grid; place-items: center; flex: none; color: #fff; background: var(--c); box-shadow: 0 10px 24px -12px var(--c); }
+    .hd h1 { margin: 0; }
+    .sub { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 8px; font-size: 13px; color: var(--muted); }
+    .ref { font: 500 12px ui-monospace, SFMono-Regular, Menlo, monospace; padding: 3px 8px; border-radius: 8px; background: var(--panel-2); border: 1px solid var(--line); color: var(--text); }
+    .tag { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; border-radius: 99px; font-size: 12.5px; font-weight: 600; border: 1px solid var(--line); background: var(--panel); }
+    .tag i { width: 8px; height: 8px; border-radius: 3px; background: var(--c); }
+    .tag.bad { color: var(--bad); background: var(--bad-bg); border-color: transparent; }
+    .tag.warn { color: #c2600f; background: #fff3e8; border-color: #ffd2ad; }
+    :host-context(html[data-theme=dark]) .tag.warn { background: rgba(240,138,36,.14); border-color: rgba(240,138,36,.3); color: #ffb26b; }
     .layout { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 20px; align-items: start; }
-    .layout.single { grid-template-columns: minmax(0, 720px); }
+    .layout.single { grid-template-columns: minmax(0, 760px); }
     @media (max-width: 1000px) { .layout { grid-template-columns: minmax(0, 1fr); } }
-    dl { display: flex; flex-direction: column; gap: 8px; }
-    dl div { padding: 10px 12px; border-radius: 12px; background: var(--panel-2); }
-    dt { font-size: 11.5px; color: var(--dim); } dd { margin: 0; font-weight: 600; }
-    fieldset { border: 0; padding: 0; }
-    .lbl-gu { color: var(--saffron-2); font-weight: 500; }
+    .so h2, .fm h2 { display: flex; align-items: center; gap: 10px; font: 600 15px var(--f-display); margin: 0 0 14px; }
+    .so h2 ff-icon { color: var(--dim); }
+    dl { display: flex; flex-direction: column; margin: 0; }
+    dl div { display: flex; justify-content: space-between; gap: 12px; padding: 11px 0; font-size: 13.5px; }
+    dl div + div { border-top: 1px dashed var(--line); }
+    dt { color: var(--muted); } dd { margin: 0; font-weight: 600; text-align: right; }
+    .fm { padding: 0; border-radius: 24px; overflow: hidden; }
+    .fm .bd { padding: 22px 24px; display: flex; flex-direction: column; gap: 20px; }
+    fieldset { border: 0; padding: 0; margin: 0; }
+    legend, .field > label { font-weight: 600; font-size: 14px; margin-bottom: 10px; display: block; }
+    .lbl-gu { color: var(--muted); font-weight: 500; }
+    .opt { font-weight: 400; color: var(--dim); }
+    .outs { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .out { display: flex; align-items: center; gap: 12px; padding: 16px; border-radius: 16px; border: 1.5px solid var(--line-2); background: var(--panel);
+      cursor: pointer; font: 600 15px var(--f-display); color: var(--text); text-align: left; transition: border-color .2s, background-color .2s; }
+    .out:hover { border-color: var(--text); }
+    .out .oi { width: 36px; height: 36px; border-radius: 11px; display: grid; place-items: center; background: var(--panel-2); color: var(--muted); flex: none; transition: all .25s var(--spring); }
+    .out.yes[aria-pressed="true"] { border-color: var(--ok); background: var(--ok-bg); }
+    .out.yes[aria-pressed="true"] .oi { background: var(--ok); color: #fff; }
+    .out.no[aria-pressed="true"] { border-color: #f08a24; background: color-mix(in srgb, #f08a24 10%, var(--panel)); }
+    .out.no[aria-pressed="true"] .oi { background: #f08a24; color: #fff; }
+    .out[disabled] { opacity: .6; cursor: not-allowed; }
+    .ft { display: flex; align-items: center; gap: 12px; padding: 14px 24px; border-top: 1px solid var(--line); background: var(--panel-2); }
+    .ft .btn { margin-left: auto; }
+    @media (max-width: 560px) { .outs { grid-template-columns: 1fr; } .hd-ic { display: none; } }
   `,
   template: `
-    <div class="stack">
+    <div class="stack" style="--gap:20px">
       <div class="reveal"><ff-breadcrumb [items]="[{ label: 'My tasks', link: '/tasks' }, { label: detail()?.task?.name ?? 'Task' }]" /></div>
       @if (loadError()) {
         <ff-alert kind="error" title="This task couldn't be opened">{{ loadError() }}</ff-alert>
       } @else { @if (detail(); as d) {
-        <div class="reveal" style="--i:1">
-          <h1 class="h1"><span class="grad">{{ d.task.name }}</span></h1>
-          <div class="sub">
-            <span class="chip">{{ d.task.reference }}</span><span>{{ d.task.processName }}</span>
-            <span class="pill pill-violet"><ff-icon name="user" [size]="12" />{{ d.task.assignee ? 'For you' : 'For ' + role(d.task.role) }}</span>
-            @if (d.task.overdue) { <span class="pill pill-bad"><ff-icon name="clock" [size]="12" />Overdue since {{ date(d.task.dueAt) }}</span> }
-            @else if (d.task.dueAt) { <span class="pill pill-neutral"><ff-icon name="calendar" [size]="12" />Due {{ date(d.task.dueAt) }}</span> }
+        <div class="hd reveal" style="--i:1" [style.--c]="color()">
+          <span class="hd-ic"><ff-icon name="tasks" [size]="22" /></span>
+          <div style="min-width:0">
+            <h1 class="h1">{{ d.task.name }}</h1>
+            <div class="sub">
+              <span class="ref">{{ d.task.reference }}</span><span>{{ d.task.processName }}</span>
+              <span class="tag"><i></i>{{ d.task.assignee ? 'You' : role(d.task.role) + ' team' }}</span>
+              @if (left(); as l) { @if (l.tone !== 'none') { <span class="tag" [class.bad]="l.tone === 'bad'" [class.warn]="l.tone === 'warn'"><ff-icon name="clock" [size]="12" />{{ l.text }}</span> } }
+            </div>
           </div>
         </div>
 
         <div class="layout" [class.single]="!d.application.length">
           @if (d.application.length) {
-            <section class="card card-pad stack reveal" style="--i:2;--gap:12px" aria-labelledby="app-data" ffSpotlight>
-              <h2 id="app-data" class="h3">Application so far</h2>
+            <section class="card card-pad so reveal" style="--i:2" aria-labelledby="app-data">
+              <h2 id="app-data"><ff-icon name="lock" [size]="15" />Application so far</h2>
               <dl>@for (a of d.application; track a.key) { <div><dt>{{ a.label }}</dt><dd>{{ show(a.value) }}</dd></div> }</dl>
             </section>
           }
 
-          <form class="card card-pad stack reveal" style="--i:3;--gap:18px" (submit)="submit($event, d)" novalidate aria-labelledby="form-title" ffSpotlight>
-            <h2 id="form-title" class="h2">{{ d.fields.length ? 'Fill in and complete' : 'Complete this step' }}</h2>
-            @if (error()) { <ff-alert kind="error" title="Not completed">{{ error() }}</ff-alert> }
-            @if (missing().length) { <ff-alert kind="error" title="Some answers are missing">Fill in: {{ missing().join('; ') }}</ff-alert> }
-            @for (f of d.fields; track f.key) {
-              @if (f.type === 'boolean') {
-                <fieldset class="field">
-                  <legend>{{ f.label_en }}{{ f.required ? '' : ' (optional)' }}@if (f.label_gu) { <span class="lbl-gu" lang="gu"> · {{ f.label_gu }}</span> }</legend>
-                  <div class="row" style="margin-top:4px">
-                    @for (opt of yesNo; track opt.label) {
-                      <label class="choice"><input type="radio" [name]="f.key" [checked]="values()[f.key] === opt.value" (change)="set(f.key, opt.value)" [disabled]="busy()" />{{ opt.label }}</label>
-                    }
+          <form class="card fm reveal" style="--i:3" (submit)="submit($event, d)" novalidate aria-labelledby="form-title">
+            <div class="bd">
+              <h2 id="form-title" style="margin:0">{{ d.fields.length ? 'Your decision' : 'Complete this step' }}</h2>
+              @if (error()) { <ff-alert kind="error" title="Not completed">{{ error() }}</ff-alert> }
+              @if (missing().length) { <ff-alert kind="error" title="Some answers are missing">Fill in: {{ missing().join('; ') }}</ff-alert> }
+              @for (f of d.fields; track f.key) {
+                @if (f.type === 'boolean') {
+                  <fieldset>
+                    <legend>{{ f.label_en }}@if (!f.required) { <span class="opt"> (optional)</span> }@if (f.label_gu) { <span class="lbl-gu" lang="gu"> · {{ f.label_gu }}</span> }</legend>
+                    <div class="outs">
+                      <button type="button" class="out yes" [attr.id]="'f-' + f.key" [attr.aria-pressed]="values()[f.key] === true" (click)="set(f.key, true)" [disabled]="busy()">
+                        <span class="oi"><ff-icon name="check" [size]="17" /></span>Yes</button>
+                      <button type="button" class="out no" [attr.aria-pressed]="values()[f.key] === false" (click)="set(f.key, false)" [disabled]="busy()">
+                        <span class="oi"><ff-icon name="undo" [size]="17" /></span>No</button>
+                    </div>
+                    @if (isMissing(f)) { <span class="err">This answer is required.</span> }
+                  </fieldset>
+                } @else {
+                  <div class="field">
+                    <label [for]="'f-' + f.key">{{ f.label_en }}@if (!f.required) { <span class="opt"> (optional)</span> }@if (f.label_gu) { <span class="lbl-gu" lang="gu"> · {{ f.label_gu }}</span> }</label>
+                    <input class="input" [id]="'f-' + f.key" [type]="inputType(f)" [value]="values()[f.key] ?? ''"
+                      [attr.inputmode]="f.type === 'number' ? 'decimal' : null" [attr.aria-describedby]="'h-' + f.key"
+                      [attr.aria-invalid]="isMissing(f) ? true : null" (input)="set(f.key, $any($event.target).value)" [disabled]="busy()" />
+                    @if (isMissing(f)) { <span [id]="'h-' + f.key" class="err">This answer is required.</span> }
+                    @else if (f.type === 'file') { <span [id]="'h-' + f.key" class="help">Document number or reference.</span> }
                   </div>
-                  @if (isMissing(f)) { <span class="err">This answer is required.</span> }
-                </fieldset>
-              } @else {
-                <div class="field">
-                  <label [for]="'f-' + f.key">{{ f.label_en }}{{ f.required ? '' : ' (optional)' }}@if (f.label_gu) { <span class="lbl-gu" lang="gu"> · {{ f.label_gu }}</span> }</label>
-                  <input class="input" [id]="'f-' + f.key" [type]="inputType(f)" [value]="values()[f.key] ?? ''"
-                    [attr.inputmode]="f.type === 'number' ? 'decimal' : null" [attr.aria-describedby]="'h-' + f.key"
-                    [attr.aria-invalid]="isMissing(f) ? true : null" (input)="set(f.key, $any($event.target).value)" [disabled]="busy()" />
-                  <span [id]="'h-' + f.key" [class]="isMissing(f) ? 'err' : 'help'">{{ isMissing(f) ? 'This answer is required.' : help(f) }}</span>
-                </div>
+                }
               }
-            }
-            <div class="row">
-              <button type="submit" class="btn btn-primary" ffMagnetic [disabled]="busy()"><ff-icon name="check" />Complete task</button>
+            </div>
+            <div class="ft">
               @if (busy()) { <ff-busy text="Saving…" /> }
+              <button type="submit" class="btn btn-primary" [disabled]="busy()"><ff-icon name="check" />Complete task</button>
             </div>
           </form>
         </div>
@@ -98,8 +134,9 @@ export class TaskComponent {
   protected readonly missing = computed(() =>
     this.tried() ? (this.detail()?.fields ?? []).filter((f) => this.empty(f)).map((f) => f.label_en) : []);
   protected readonly yesNo = [{ label: 'Yes', value: true }, { label: 'No', value: false }];
-  protected readonly date = fmtDate;
   protected readonly role = roleLabel;
+  protected readonly color = computed(() => roleColor(this.detail()?.task.role));
+  protected readonly left = computed(() => { const t = this.detail()?.task; return t ? timeLeft(t.dueAt, t.createdAt) : null; });
 
   constructor() {
     getTask(this.id).then((d) => this.detail.set(d)).catch((e) => this.loadError.set(errorText(e)));
@@ -114,13 +151,6 @@ export class TaskComponent {
 
   protected isMissing(f: FormField) { return this.tried() && this.empty(f); }
   protected inputType(f: FormField) { return f.type === 'number' ? 'number' : f.type === 'date' ? 'date' : 'text'; }
-
-  protected help(f: FormField) {
-    if (f.type === 'file') return 'Enter the document number or reference. File upload is not part of this demo.';
-    if (f.type === 'number') return 'Numbers only.';
-    if (f.type === 'date') return 'Pick a date.';
-    return f.required ? 'Required.' : 'Leave empty if it does not apply.';
-  }
 
   protected show(v: unknown) { return typeof v === 'boolean' ? (v ? 'Yes' : 'No') : v == null ? '-' : String(v); }
 

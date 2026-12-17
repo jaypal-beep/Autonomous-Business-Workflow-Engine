@@ -32,7 +32,7 @@ builder.Services.AddSingleton(_ => NpgsqlDataSource.Create(DbSetup.ConnectionStr
 builder.Services.AddSingleton(TimeProvider.System);
 
 var aiUrl = builder.Configuration["AI_SERVICE_URL"] ?? "http://ai-service:8000";
-builder.Services.AddHttpClient<AiClient>(c => { c.BaseAddress = new Uri(aiUrl); c.Timeout = TimeSpan.FromSeconds(90); });
+builder.Services.AddHttpClient<AiClient>(c => { c.BaseAddress = new Uri(aiUrl); c.Timeout = TimeSpan.FromSeconds(130); }); // each call also waits at most the admin's "Wait for a reply"
 builder.Services.AddHttpClient("ai-health", c => { c.BaseAddress = new Uri(aiUrl); c.Timeout = TimeSpan.FromSeconds(3); });
 
 builder.Services.AddScoped<VersionService>();
@@ -54,6 +54,7 @@ if (Auth.Mode(app.Configuration) == AuthMode.Local)
 }
 
 app.UseMiddleware<ErrorMiddleware>();
+app.Use(ClientAddress.Middleware);
 
 if (app.Environment.IsDevelopment())
 {

@@ -19,6 +19,9 @@ public sealed class TasksController(ApplicationService applications) : Controlle
     [HttpGet("{id:guid}")]
     public Task<TaskDetail> Detail(Guid id, CancellationToken ct) => applications.DetailAsync(id, User.UserName(), User.Groups(), ct);
 
+    [HttpPost("{id:guid}/claim")]
+    public Task<TaskItem> Claim(Guid id, CancellationToken ct) => applications.ClaimAsync(id, User.UserName(), User.Groups(), ct);
+
     [HttpPost("{id:guid}/complete")]
     public async Task<IActionResult> Complete(Guid id, CompleteRequest req, CancellationToken ct)
     {

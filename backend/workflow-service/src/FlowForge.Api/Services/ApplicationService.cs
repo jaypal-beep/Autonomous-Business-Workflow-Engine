@@ -149,6 +149,137 @@ public sealed class ApplicationService(NpgsqlDataSource db, TimeProvider clock)
         await tx.CommitAsync(ct);
     }
 
+    /// <summary>Takes a team task so it is assigned to this officer (FR-010.2). Claiming your own task again is fine.</summary>
+    public async Task<TaskItem> ClaimAsync(Guid taskId, string user, IReadOnlyList<string> groups, CancellationToken ct)
+    {
+        await using var c = await db.OpenConnectionAsync(ct);
+        await using var tx = await c.BeginTransactionAsync(ct);
+        var claimed = await c.ExecuteAsync("""
+            update app_task set assignee = @user
+            where id = @taskId and status = 'OPEN' and assignee is null and candidate_group = any(@groups)
+            """, new { user, taskId, groups = groups.ToArray() }, tx);
+        var t = await c.QuerySingleOrDefaultAsync<TaskRow>(TaskSelect + " where t.id = @taskId", new { taskId }, tx);
+        if (claimed == 0)
+        {
+            if (t is { Status: "OPEN" } && t.Assignee == user) return Item(t);
+            if (t is { Status: "OPEN", Assignee: not null } && t.CandidateGroup is { } g && groups.Contains(g))
+            {
+                var name = await c.QuerySingleOrDefaultAsync<string?>(
+                    "select name from app_user where tenant_id = 'default' and username = @u", new { u = t.Assignee }, tx) ?? t.Assignee;
+                throw new ConflictException($"Already claimed by {name}.");
+            }
+            throw new NotFoundException("This task is already done or is not for your team.");
+        }
+        await Audit.WriteAsync(c, tx, user, "CLAIM_TASK", "APPLICATION", t!.Reference, t.VersionId, new { step = t.StepId });
+        await tx.CommitAsync(ct);
+        return Item(t);
+    }
+
+    private sealed class TrackTask
+    {
+        public string StepId { get; set; } = "";
+        public string Name { get; set; } = "";
+        public string? Role { get; set; }
+        public string Status { get; set; } = "";
+        public DateTime CreatedAt { get; set; }
+        public DateTime? CompletedAt { get; set; }
+        public string? By { get; set; }
+    }
+
+    private sealed class HistoryRow
+    {
+        public DateTime At { get; set; }
+        public string Who { get; set; } = "";
+        public string Action { get; set; } = "";
+        public string Details { get; set; } = "{}";
+    }
+
+    /// <summary>
+    /// The tracker (FR-010.4): steps done, the step it is at now, the steps still ahead, and its history. Shown to the applicant,
+    /// officers who have or had a task on it, admins and auditors; to anyone else it does not exist (404).
+    /// </summary>
+    public async Task<ApplicationDetail> TrackAsync(Guid id, string user, IReadOnlyList<string> groups, IReadOnlyList<string> roles,
+                                                    CancellationToken ct)
+    {
+        await using var c = await db.OpenConnectionAsync(ct);
+        var a = await c.QuerySingleOrDefaultAsync<AppRow>("""
+            select a.id, a.reference, a.version_id, p.name as process_name, a.status, a.end_step_id, a.problem, a.started_at, a.ended_at
+            from application a join process p on p.id = a.process_id
+            where a.id = @id and p.tenant_id = 'default'
+              and (a.started_by = @user or @everyone
+                   or exists (select 1 from app_task t where t.application_id = a.id
+                              and (t.assignee = @user or t.completed_by = @user
+                                   or (t.status = 'OPEN' and t.assignee is null and t.candidate_group = any(@groups)))))
+            """, new { id, user, groups = groups.ToArray(), everyone = roles.Contains(AppRoles.Admin) || roles.Contains("AUDITOR") })
+            ?? throw new NotFoundException("That application was not found.");
+        var pm = await ModelAsync(c, null, a.VersionId);
+        var tasks = (await c.QueryAsync<TrackTask>("""
+            select t.step_id, t.name, t.role, t.status, t.created_at, t.completed_at, coalesce(u.name, t.completed_by) as by
+            from app_task t left join app_user u on u.tenant_id = 'default' and u.username = t.completed_by
+            where t.application_id = @id order by coalesce(t.completed_at, t.created_at), t.created_at
+            """, new { id })).ToList();
+
+        TrackStep Step(string stepId, string fallback, string? role, string status, DateTime? at, string? by)
+        {
+            var s = pm.FindStep(stepId);
+            return new TrackStep(stepId, s?.NameEn ?? fallback, s?.NameGu, s?.Role ?? role, status, at, by);
+        }
+        var steps = tasks.Where(t => t.Status == "DONE").Select(t => Step(t.StepId, t.Name, t.Role, "done", t.CompletedAt, t.By)).ToList();
+        var open = tasks.Where(t => t.Status == "OPEN").ToList();
+        steps.AddRange(open.Select(t => Step(t.StepId, t.Name, t.Role, "now", t.CreatedAt, null)));
+        if (a.Status == "RUNNING")
+            foreach (var next in Ahead(pm, open.Select(t => t.StepId), steps.Select(s => s.Id).ToHashSet()))
+                steps.Add(Step(next.Id, next.NameEn, next.Role, "next", null, null));
+
+        var history = (await c.QueryAsync<HistoryRow>("""
+            select e.at, coalesce(u.name, e.actor_id) as who, e.action, e.details::text as details
+            from audit_event e left join app_user u on u.tenant_id = e.tenant_id and u.username = e.actor_id
+            where e.tenant_id = 'default' and e.entity = 'APPLICATION' and e.entity_id = @Reference order by e.at, e.id
+            """, new { a.Reference })).Select(h => new HistoryLine(h.At, h.Who, HistoryText(pm, h))).ToList();
+
+        return new ApplicationDetail(a.Id, a.Reference, a.ProcessName, a.StartedAt, a.Status == "FINISHED", a.EndedAt, steps, history);
+    }
+
+    /// <summary>People's steps still ahead of the open ones, nearest first: at a decision, the route without a rule (or the first).</summary>
+    internal static List<Step> Ahead(ProcessModel pm, IEnumerable<string> from, HashSet<string> listed, int max = 6)
+    {
+        var outs = pm.FlowList.GroupBy(f => f.Source).ToDictionary(g => g.Key, g => g.ToList());
+        var ahead = new List<Step>();
+        var seen = new HashSet<string>(from);
+        var todo = new Queue<string>(from);
+        while (todo.Count > 0 && ahead.Count < max)
+        {
+            var id = todo.Dequeue();
+            var flows = outs.GetValueOrDefault(id) ?? [];
+            if (pm.FindStep(id)?.Type == StepType.Decision && flows.Count > 0)
+                flows = [flows.FirstOrDefault(f => string.IsNullOrWhiteSpace(f.Condition)) ?? flows[0]];
+            foreach (var f in flows)
+            {
+                if (!seen.Add(f.Target) || pm.FindStep(f.Target) is not { } s) continue;
+                if (s.Type == StepType.UserTask && !listed.Contains(s.Id) && ahead.Count < max) ahead.Add(s);
+                if (s.Type != StepType.End) todo.Enqueue(s.Id);
+            }
+        }
+        return ahead;
+    }
+
+    private static string HistoryText(ProcessModel pm, HistoryRow h)
+    {
+        string StepName()
+        {
+            using var d = JsonDocument.Parse(h.Details);
+            var id = d.RootElement.ValueKind == JsonValueKind.Object && d.RootElement.TryGetProperty("step", out var s) ? s.GetString() : null;
+            return id is null ? "a step" : pm.FindStep(id)?.NameEn ?? id;
+        }
+        return h.Action switch
+        {
+            "START" => "Applied",
+            "COMPLETE_TASK" => $"Completed {StepName()}",
+            "CLAIM_TASK" => $"Picked up {StepName()}",
+            _ => h.Action.Replace('_', ' ').ToLowerInvariant(),
+        };
+    }
+
     public async Task<List<ApplicationItem>> MineAsync(string user, CancellationToken ct)
     {
         await using var c = await db.OpenConnectionAsync(ct);
@@ -187,7 +318,10 @@ public sealed class ApplicationService(NpgsqlDataSource db, TimeProvider clock)
         if (outcome.WaitingAt is { } step)
         {
             var applicant = step.Role == Roles.Applicant;
-            DateTime? due = step.SlaDays > 0 ? clock.GetUtcNow().UtcDateTime.AddDays(step.SlaDays.Value) : null;
+            // Time limits count working days of the admin's SLA calendar (FR-015): no Sundays or public holidays by default.
+            DateTime? due = step.SlaDays > 0
+                ? (await Settings.CalendarAsync(c, tx)).AddWorkingDays(clock.GetUtcNow().UtcDateTime, step.SlaDays.Value)
+                : null;
             await c.ExecuteAsync("""
                 insert into app_task (application_id, step_id, name, role, assignee, candidate_group, due_at)
                 values (@applicationId, @Id, @NameEn, @Role, @assignee, @group, @due)

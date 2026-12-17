@@ -58,6 +58,11 @@ public sealed class ProcessesController(VersionService versions, LifecycleServic
     public Task<VersionView> Restore(string key, int number, CancellationToken ct) =>
         versions.RestoreAsync(Input.Key(key), number, User.UserName(), ct);
 
+    [HttpPut("{key}/model")]
+    [Authorize(Roles = AppRoles.Owner)]
+    public Task<VersionView> SaveModel(string key, SaveModelRequest req, CancellationToken ct) =>
+        versions.SaveManualAsync(Input.Key(key), req.Model, User.UserName(), ct);
+
     [HttpGet("{key}/conversation")]
     public Task<List<Turn>> Conversation(string key, CancellationToken ct) => versions.ConversationAsync(Input.Key(key), ct);
 

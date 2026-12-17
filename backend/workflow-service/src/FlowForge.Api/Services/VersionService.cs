@@ -50,9 +50,9 @@ public sealed class VersionService(NpgsqlDataSource db, AiClient ai)
         await using var c = await db.OpenConnectionAsync(ct);
         var prefs = await AiPrefsAsync(c, language);
         var roles = await KnownRolesAsync(c);
-        var result = await ai.GenerateAsync(description, language, roles, prefs.Model, ct);
+        var result = await LoggedAsync(c, "GENERATE", prefs, () => ai.GenerateAsync(description, language, roles, prefs, ct));
         await using var tx = await c.BeginTransactionAsync(ct);
-        var saved = await SaveAsync(c, tx, result.Model, "GENERATE", user, roles);
+        var saved = await SaveAsync(c, tx, result.Model, "GENERATE", user);
         await TurnAsync(c, tx, saved, "USER", description, language, (int)(DateTime.UtcNow - started).TotalMilliseconds);
         await tx.CommitAsync(ct);
         return await ViewAsync(c, saved, result.Source, result.Notes);
@@ -65,12 +65,12 @@ public sealed class VersionService(NpgsqlDataSource db, AiClient ai)
         var current = await EditableModelAsync(c, key);
         var prefs = await AiPrefsAsync(c, language);
         var roles = await KnownRolesAsync(c);
-        var result = await ai.RefineAsync(message, language, roles, current, prefs.Model, ct);
+        var result = await LoggedAsync(c, "REFINE", prefs, () => ai.RefineAsync(message, language, roles, current, prefs, ct));
         // The workflow keeps its identity whatever the AI returns.
         var pm = result.Model with { Key = key };
         await using var tx = await c.BeginTransactionAsync(ct);
         await EditableModelAsync(c, key, tx); // still editable after the AI call?
-        var saved = await SaveAsync(c, tx, pm, "CHAT", user, roles);
+        var saved = await SaveAsync(c, tx, pm, "CHAT", user);
         await TurnAsync(c, tx, saved, "USER", message, language, null);
         await TurnAsync(c, tx, saved, "ASSISTANT", Summary(saved.Changes), language, (int)(DateTime.UtcNow - started).TotalMilliseconds);
         await tx.CommitAsync(ct);
@@ -86,8 +86,23 @@ public sealed class VersionService(NpgsqlDataSource db, AiClient ai)
             select v.pm_json::text from process_version v join process p on p.id = v.process_id
             where p.tenant_id = 'default' and p.key = @key and v.number = @number
             """, new { key, number }, tx) ?? throw new NotFoundException($"Version {number} does not exist.");
-        var saved = await SaveAsync(c, tx, Json.Read<ProcessModel>(pmJson), "UNDO", user, await KnownRolesAsync(c, tx));
+        var saved = await SaveAsync(c, tx, Json.Read<ProcessModel>(pmJson), "UNDO", user);
         await TurnAsync(c, tx, saved, "ASSISTANT", $"Restored version {number} as version {saved.Number}.", "en", null);
+        await tx.CommitAsync(ct);
+        return await ViewAsync(c, saved, "saved", []);
+    }
+
+    /// <summary>Hand edits from the studio map, saved as a new version (cause MANUAL) and checked like any other change.</summary>
+    public async Task<VersionView> SaveManualAsync(string key, ProcessModel? model, string user, CancellationToken ct)
+    {
+        if (model is null) throw new BadRequestException("Send the workflow to save.");
+        await using var c = await db.OpenConnectionAsync(ct);
+        await using var tx = await c.BeginTransactionAsync(ct);
+        await EditableModelAsync(c, key, tx); // 409 while waiting for approval (GR-03)
+        var pm = model with { Key = key };   // the workflow keeps its identity
+        ManualEdit.Check(pm, await KnownRolesAsync(c, tx));
+        var saved = await SaveAsync(c, tx, pm, "MANUAL", user);
+        await TurnAsync(c, tx, saved, "ASSISTANT", $"Edited by hand as version {saved.Number}.", "en", null);
         await tx.CommitAsync(ct);
         return await ViewAsync(c, saved, "saved", []);
     }
@@ -153,6 +168,27 @@ public sealed class VersionService(NpgsqlDataSource db, AiClient ai)
 
     // ---------------------------------------------------------------------------------------------
 
+    /// <summary>Times an AI call and records it in ai_call (for the admin's usage panel). The sample model is not an AI call.</summary>
+    private static async Task<AiClient.GenerateResult> LoggedAsync(NpgsqlConnection c, string kind, AiPrefs prefs, Func<Task<AiClient.GenerateResult>> call)
+    {
+        var started = System.Diagnostics.Stopwatch.StartNew();
+        try
+        {
+            var result = await call();
+            if (result.Source == "llm") await LogCallAsync(c, kind, prefs.Model, true, started.ElapsedMilliseconds, result.Tokens);
+            return result;
+        }
+        catch (AiUnavailableException)
+        {
+            await LogCallAsync(c, kind, prefs.Model, false, started.ElapsedMilliseconds, null);
+            throw;
+        }
+    }
+
+    private static Task LogCallAsync(NpgsqlConnection c, string kind, string model, bool ok, long ms, int? tokens) =>
+        c.ExecuteAsync("insert into ai_call (kind, model, ok, latency_ms, tokens) values (@kind, @model, @ok, @ms, @tokens)",
+            new { kind, model, ok, ms = (int)Math.Min(ms, int.MaxValue), tokens });
+
     /// <summary>The admin's AI settings; Gujarati text is refused when the admin turned it off.</summary>
     private static async Task<AiPrefs> AiPrefsAsync(NpgsqlConnection c, string language)
     {
@@ -162,11 +198,9 @@ public sealed class VersionService(NpgsqlDataSource db, AiClient ai)
         return prefs;
     }
 
-    private async Task<Saved> SaveAsync(NpgsqlConnection c, NpgsqlTransaction tx, ProcessModel pm, string cause, string user,
-                                        IReadOnlyList<string> roles)
+    private async Task<Saved> SaveAsync(NpgsqlConnection c, NpgsqlTransaction tx, ProcessModel pm, string cause, string user)
     {
-        var issues = ModelValidator.Validate(pm, roles);
-        issues.AddRange(PolicyCheck.Validate(pm, await Settings.PolicyValuesAsync(c, tx), (await Settings.AiAsync(c, tx)).MaxSteps));
+        var issues = await Checks.RunAsync(c, tx, pm);
         var ok = !ModelValidator.HasErrors(issues);
         var xml = ok ? BpmnGenerator.Generate(pm) : null;
         var pmJson = Json.Write(pm);
@@ -261,7 +295,7 @@ public static class Audit
     public static Task WriteAsync(NpgsqlConnection c, NpgsqlTransaction? tx, string actor, string action, string entity, string? entityId,
                                   long? versionId, object details) =>
         c.ExecuteAsync("""
-            insert into audit_event (actor_id, action, entity, entity_id, version_id, details)
-            values (@actor, @action, @entity, @entityId, @versionId, @details::jsonb)
-            """, new { actor, action, entity, entityId, versionId, details = Json.Write(details) }, tx);
+            insert into audit_event (actor_id, action, entity, entity_id, version_id, details, ip)
+            values (@actor, @action, @entity, @entityId, @versionId, @details::jsonb, @ip)
+            """, new { actor, action, entity, entityId, versionId, details = Json.Write(details), ip = ClientAddress.Value }, tx);
 }

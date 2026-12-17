@@ -6,7 +6,7 @@ using Npgsql;
 namespace FlowForge.Api.Services;
 
 /// <summary>One line of the audit trail, written for people: "Meena Shah approved Trade Licence v2 · Looks right."</summary>
-public sealed record AuditLine(DateTime At, string Actor, string Action, string Target, string? Detail);
+public sealed record AuditLine(DateTime At, string Actor, string Action, string Target, string? Detail, int? Version = null, string? Ip = null);
 
 public sealed record ProcessInsight(string Key, string Name, double? ConfigHours, DateTime? LastDeployedAt);
 public sealed record ConfigTime(double? MedianHours, double TargetHours);
@@ -27,13 +27,14 @@ public static class AuditFeed
         public string Details { get; set; } = "{}";
         public string? ProcessName { get; set; }
         public int? Version { get; set; }
+        public string? Ip { get; set; }
     }
 
     public static async Task<List<AuditLine>> ReadAsync(NpgsqlConnection c, string? owner, int limit)
     {
         var rows = await c.QueryAsync<Row>("""
             select a.at, coalesce(u.name, a.actor_id) as actor, a.action, a.entity, a.entity_id, a.details::text as details,
-                   p.name as process_name, v.number as version
+                   p.name as process_name, v.number as version, a.ip
             from audit_event a
             left join app_user u on u.tenant_id = a.tenant_id and u.username = a.actor_id
             left join process_version v on v.id = a.version_id
@@ -70,11 +71,27 @@ public static class AuditFeed
             "COMPLETE_TASK" => ("worked on application", r.EntityId ?? "", r.ProcessName),
             "CHANGE_POLICY" => ("changed policy", Text("label") ?? r.EntityId ?? "", $"{Text("from")} → {Text("to")}"),
             "CHANGE_AI_SETTINGS" => ("changed", "AI settings", null),
+            "CLAIM_TASK" => ("picked up a task on", r.EntityId ?? "", r.ProcessName),
+            "CHANGE_ACCESS" => ("changed access for", Text("name") ?? r.EntityId ?? "", null),
+            "CHANGE_ROLE" => (d.TryGetProperty("from", out var f) && f.ValueKind == JsonValueKind.Null ? "added role" : "changed role",
+                              Text("name") ?? r.EntityId ?? "", r.EntityId),
+            "ADD_DEPARTMENT" => ("added department", Text("name") ?? "", null),
+            "CHANGE_DEPARTMENT" => ("changed department", Text("name") ?? "", null),
+            "CHANGE_POLICY_RULE" => ("changed policy rule", r.EntityId ?? "", Change(d)),
+            "CHANGE_SLA_CALENDAR" => ("changed", "working calendar", null),
             "ADD_USER" => ("added", Text("name") ?? r.EntityId ?? "", Text("role")),
             "USER_ACCESS" => (Text("active") == "true" ? "turned on access for" : "turned off access for", Text("name") ?? r.EntityId ?? "", null),
             _ => (r.Action.Replace('_', ' ').ToLowerInvariant(), workflow, null),
         };
-        return new AuditLine(r.At, r.Actor, action, target, detail);
+        return new AuditLine(r.At, r.Actor, action, target, detail, r.Version, r.Ip);
+    }
+
+    /// <summary>{ from: { severity, active }, to: {...} } → "ERROR, on → WARNING, off".</summary>
+    private static string? Change(JsonElement d)
+    {
+        static string Side(JsonElement e) => e.ValueKind != JsonValueKind.Object ? "-" :
+            $"{(e.TryGetProperty("severity", out var s) ? s.GetString() : "?")}, {(e.TryGetProperty("active", out var a) && a.ValueKind == JsonValueKind.True ? "on" : "off")}";
+        return d.TryGetProperty("from", out var f) && d.TryGetProperty("to", out var t) ? $"{Side(f)} → {Side(t)}" : null;
     }
 }
 

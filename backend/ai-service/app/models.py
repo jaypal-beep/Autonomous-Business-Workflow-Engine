@@ -46,9 +46,11 @@ class GenerateRequest(BaseModel):
     current_model: ProcessModel | None = None   # set for chat refinement ("add fire NOC ...")
     roles: list[str] | None = None              # department role catalogue
     llm_model: Literal["gpt-4.1", "gpt-4.1-mini"] | None = None   # the admin's choice (FlowForge AI settings)
+    temperature: float | None = Field(default=None, ge=0, le=1)  # the admin's "Creativity"
 
 
 class GenerateResponse(BaseModel):
     model: ProcessModel
     source: Literal["llm", "template"]
     notes: list[str] = []
+    tokens: int | None = None   # total tokens the provider reported, when it was an AI call

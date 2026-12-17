@@ -15,4 +15,9 @@ public sealed class ApplicationsController(ApplicationService applications) : Co
 {
     [HttpGet("mine")]
     public Task<List<ApplicationItem>> Mine(CancellationToken ct) => applications.MineAsync(User.UserName(), ct);
+
+    /// <summary>Tracker: for the applicant, officers who have or had a task on it, admins and auditors (404 for anyone else).</summary>
+    [HttpGet("{id:guid}")]
+    public Task<ApplicationDetail> Track(Guid id, CancellationToken ct) =>
+        applications.TrackAsync(id, User.UserName(), User.Groups(), User.RoleList(), ct);
 }

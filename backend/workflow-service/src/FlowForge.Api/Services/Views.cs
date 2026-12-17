@@ -47,3 +47,11 @@ public sealed record TaskDetail(TaskItem Task, IReadOnlyList<FormField> Fields, 
 
 public sealed record ApplicationItem(Guid Id, string Reference, string ProcessName, DateTime StartedAt, bool Finished,
                                      string Where, DateTime? EndedAt);
+
+/// <summary>Tracker step. Status: done | now | next.</summary>
+public sealed record TrackStep(string Id, string Name, string? NameGu, string? Role, string Status, DateTime? At, string? By);
+
+public sealed record HistoryLine(DateTime At, string Who, string Text);
+
+public sealed record ApplicationDetail(Guid Id, string Reference, string ProcessName, DateTime StartedAt, bool Finished, DateTime? EndedAt,
+                                       IReadOnlyList<TrackStep> Steps, IReadOnlyList<HistoryLine> History);

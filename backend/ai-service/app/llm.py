@@ -105,7 +105,8 @@ class LlmError(RuntimeError):
 
 
 def generate(description: str, language: str, current: dict | None = None, roles: list[str] | None = None,
-             model: str | None = None) -> ProcessModel:
+             model: str | None = None, temperature: float | None = None, usage: dict | None = None) -> ProcessModel:
+    """usage, if given, gets "tokens": the total the provider reported over all attempts."""
     key = api_key()
     if not key:
         raise LlmError("no API key configured")
@@ -121,7 +122,7 @@ def generate(description: str, language: str, current: dict | None = None, roles
         {"role": "user", "content": user},
     ]
     for attempt in (1, 2):
-        content = _call(key, messages, model or MODEL)
+        content = _call(key, messages, model or MODEL, 0.1 if temperature is None else temperature, usage)
         try:
             return ProcessModel.model_validate_json(content)
         except ValidationError as e:
@@ -131,10 +132,10 @@ def generate(description: str, language: str, current: dict | None = None, roles
     raise LlmError("model output was not a valid process model")
 
 
-def _call(key: str, messages: list[dict], model: str) -> str:
+def _call(key: str, messages: list[dict], model: str, temperature: float = 0.1, usage: dict | None = None) -> str:
     body = {
         "model": model,
-        "temperature": 0.1,
+        "temperature": temperature,
         "messages": messages,
         "response_format": {"type": "json_schema", "json_schema": {"name": "process_model", "strict": True, "schema": PM_SCHEMA}},
     }
@@ -147,7 +148,10 @@ def _call(key: str, messages: list[dict], model: str) -> str:
         # Log status and provider error code only: never the request headers.
         code = (r.json().get("error") or {}).get("code") if r.headers.get("content-type", "").startswith("application/json") else None
         raise LlmError(f"AI provider returned {r.status_code} ({code})")
-    choice = r.json()["choices"][0]["message"]
+    data = r.json()
+    if usage is not None:
+        usage["tokens"] = usage.get("tokens", 0) + int((data.get("usage") or {}).get("total_tokens") or 0)
+    choice = data["choices"][0]["message"]
     if choice.get("refusal"):
         raise LlmError("AI declined the request")
     return choice["content"]

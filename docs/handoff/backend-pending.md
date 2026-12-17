@@ -1,5 +1,20 @@
 # Backend: what is still pending for the new frontend
 
+> **Status (17 Dec 2026): all items below are built**, including Priority 3. Tested end to end against PostgreSQL;
+> unit tests in `PolicyTests.cs`. Where the build differs from this note:
+>
+> | Item | What was built / decided |
+> |---|---|
+> | 1 Claim | 409 "Already claimed by {name}" only for officers of the same team; anyone else gets 404, so names don't leak. |
+> | 2 Track | History texts use the actions the API writes: `START` → "Applied", `COMPLETE_TASK`, `CLAIM_TASK`. |
+> | 3 Save model | Limits in `Model/ManualEdit.cs`. Also: workflow name 2–200 characters, Gujarati step name up to 120. |
+> | 4 Roles | FR-004.3 warning is check `V-13` (skipped for `APPLICANT`, the citizen). Re-checking drafts (`Checks.RecheckDraftsAsync`) runs after role, policy, policy-rule, "most steps" and group changes; a version that now fails goes back to Draft. |
+> | 5 Edit person | With Keycloak, only the department can change here; a role or group change gets 409 "Roles for this person are managed in Keycloak…". |
+> | 7 Policy pack | Rules live in `Services/Checks.cs`. P-LIC-01/02 apply to workflows whose key or name mentions licence/license; P-LIC-03 applies when a form field or rule mentions a fee; P-LIC-04 looks for a notice step (SMS, letter, notify…) before an end named reject/refuse; P-LIC-05 replaces the old `P-04` total-days check and reads `maxTotalDays`. |
+> | 8 Calendar | Due dates count working days in Indian time (UTC+5:30). |
+> | P3 Audit IP | Stored per request (`Common/ClientAddress.cs`). Behind a local proxy it reads "172.20.18.40 via 127.0.0.1". |
+> | P3 AI | Temperature and the timeout are sent to the AI service; usage comes from the new `ai_call` table (tokens only when the provider reports them). |
+
 For: backend (FlowForge.Api, `backend/workflow-service`) · From: frontend · Checked against `dev` at `65f632e` · 17 Dec 2026
 
 I compared every API call in `frontend/src/app/core/api.ts` with the routes in `Controllers/*.cs`.

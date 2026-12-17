@@ -14,6 +14,10 @@ public sealed class AdminController(AdminService admin) : ControllerBase
 {
     public sealed record AddUserRequest(string? Name, string? Email, string? Role, string? Department);
     public sealed record AccessRequest(bool Active);
+    public sealed record UpdateUserRequest(string[]? Roles, string[]? Groups, string? Department);
+    public sealed record BusinessRoleRequest(string? Code, string? NameEn, string? NameGu, bool Active = true);
+    public sealed record DepartmentRequest(string? Id, string? Name, string? NameGu, string? HeadUser);
+    public sealed record PolicyRuleRequest(string? Code, string? Description, string? Severity, bool Active = true);
 
     [HttpGet("stats")]
     public Task<AdminStats> Stats(CancellationToken ct) => admin.StatsAsync(ct);
@@ -28,6 +32,38 @@ public sealed class AdminController(AdminService admin) : ControllerBase
     [HttpPost("users/{id}/access")]
     public Task<AdminUserView> Access(string id, AccessRequest req, CancellationToken ct) =>
         admin.SetAccessAsync(Input.Limit(id, 100) ?? "", req.Active, User.UserName(), ct);
+
+    [HttpPut("users/{id}")]
+    public Task<AdminUserView> UpdateUser(string id, UpdateUserRequest req, CancellationToken ct) =>
+        admin.UpdateUserAsync(Input.Limit(id, 100) ?? "", req.Roles, req.Groups, req.Department, User.UserName(), ct);
+
+    [HttpGet("business-roles")]
+    public Task<List<BusinessRole>> BusinessRoles(CancellationToken ct) => admin.BusinessRolesAsync(ct);
+
+    [HttpPut("business-roles/{code}")]
+    public Task<BusinessRole> SaveBusinessRole(string code, BusinessRoleRequest req, CancellationToken ct) =>
+        admin.SaveBusinessRoleAsync(Input.Limit(code, 40) ?? "", req.Code, req.NameEn, req.NameGu, req.Active, User.UserName(), ct);
+
+    [HttpPost("departments")]
+    public Task<DepartmentView> AddDepartment(DepartmentRequest req, CancellationToken ct) =>
+        admin.SaveDepartmentAsync(null, req.Name, req.NameGu, req.HeadUser, User.UserName(), ct);
+
+    [HttpPut("departments/{id:long}")]
+    public Task<DepartmentView> SaveDepartment(long id, DepartmentRequest req, CancellationToken ct) =>
+        admin.SaveDepartmentAsync(id, req.Name, req.NameGu, req.HeadUser, User.UserName(), ct);
+
+    [HttpGet("policy-pack")]
+    public Task<PolicyPackView> PolicyPack(CancellationToken ct) => admin.PolicyPackAsync(ct);
+
+    [HttpPut("policy-pack/{code}")]
+    public Task<PolicyRule> SavePolicyRule(string code, PolicyRuleRequest req, CancellationToken ct) =>
+        admin.SavePolicyRuleAsync(Input.Limit(code, 32) ?? "", req.Description, req.Severity, req.Active, User.UserName(), ct);
+
+    [HttpGet("sla-calendar")]
+    public Task<SlaCalendar> Calendar(CancellationToken ct) => admin.CalendarAsync(ct);
+
+    [HttpPut("sla-calendar")]
+    public Task<SlaCalendar> SaveCalendar(SlaCalendar req, CancellationToken ct) => admin.SaveCalendarAsync(req, User.UserName(), ct);
 
     [HttpGet("roles")]
     public Task<List<RoleView>> Roles(CancellationToken ct) => admin.RolesAsync(ct);

@@ -234,8 +234,9 @@ All names verified in 3.4.0.
 - Loaded lazily (`@defer` + dynamic import, own ~200 kB chunk) so the list page stays light.
 - Text alternative: the Steps tab lists every step, role, and time limit.
 
-### Dev-only preview
-`npm run preview` builds the real app with `preview/dev-stub.ts` swapped in for `src/dev-stub.ts` (angular.json `fileReplacements`, preview configuration only). The stub answers the API from fixtures, with no sign-in. Choose the role with `?as=owner|approver|clerk|applicant`; the lifecycle (test → submit → approve → live) can be walked through. Production builds contain no stub (checked: no fixture strings in `dist/`).
+### Local development
+There is no fixture or stub mode: every screen loads from the API. To work without Keycloak, run the API in
+Development (`AUTH_MODE=Local`); the app then shows a "sign in as" list of the people in the database.
 
 ### Layout notes (Angular build)
 - A 12-column grid with `ux4g-gap-m` (36 px) needs 11 × 36 = 396 px of gaps: wider than a 375 px phone. 12-column grids use `ux4g-gap-xs`.

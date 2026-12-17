@@ -1,9 +1,11 @@
 # Backend handoff: `GET /api/v1/insights`
 
+> **Status: built.** `InsightsController` / `Services/InsightsService.cs`, the two process-list fields below, and the
+> Master admin endpoints (`AdminController` / `Services/AdminService.cs`, tables in `Data/Sql/003_admin.sql`).
+
 **For:** backend (workflow-service). **From:** frontend. **Why:** the Overview now shows the KPIs the SRS asks for
 (FR-016 and screen S-10): time to go live, first-pass validity, deployments and rejections, plus recent activity.
-The frontend type is `Insights` in `frontend/src/app/core/api.ts`. The preview stub in `frontend/preview/dev-stub.ts`
-returns sample data, so the screen works before this endpoint exists.
+The frontend type is `Insights` in `frontend/src/app/core/api.ts`.
 
 No new tables are needed: everything comes from `001_core.sql`.
 
@@ -57,7 +59,9 @@ The Workflows page (SRS S-02, FR-016) shows the owner and the last deployment. P
 The page also shows the status `RETIRED` (SRS §9, `DEPLOYED → RETIRED`) under its own filter, so return retired
 processes in the list with that status rather than leaving them out.
 
-## Also still pending
+## Master admin
 
-The Master admin screens call `/api/v1/admin/*` (stats, users, roles, departments, policies, ai-settings, audit).
-These are listed in the same file under "Master admin" and are not built on the backend yet.
+The Master admin screens call `/api/v1/admin/*` (stats, users, roles, departments, policies, ai-settings, audit),
+ADMIN only. Policies (`maxSlaDays`, `maxTotalDays`, `gujaratiNames`) and the AI "most steps" limit are checked on every
+new version (codes P-01..P-04). The AI model choice is passed to the AI service, and Gujarati input can be turned off.
+"Suggest fixes" is saved but nothing uses it yet.

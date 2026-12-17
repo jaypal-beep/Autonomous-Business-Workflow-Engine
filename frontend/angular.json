@@ -59,17 +59,6 @@
               "optimization": false,
               "extractLicenses": false,
               "sourceMap": true
-            },
-            "preview": {
-              "optimization": false,
-              "extractLicenses": false,
-              "sourceMap": true,
-              "fileReplacements": [
-                {
-                  "replace": "src/dev-stub.ts",
-                  "with": "preview/dev-stub.ts"
-                }
-              ]
             }
           },
           "defaultConfiguration": "production"
@@ -82,10 +71,7 @@
             },
             "development": {
               "buildTarget": "flowforge-web:build:development",
-              "proxyConfig": "proxy.conf.json"
-            },
-            "preview": {
-              "buildTarget": "flowforge-web:build:preview"
+              "proxyConfig": "proxy.conf.js"
             }
           },
           "defaultConfiguration": "development"

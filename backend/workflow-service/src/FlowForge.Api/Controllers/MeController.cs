@@ -1,4 +1,5 @@
 using FlowForge.Api.Common;
+using FlowForge.Api.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -8,14 +9,19 @@ namespace FlowForge.Api.Controllers;
 [ApiController]
 [Route("api/me")]
 [Authorize]
-public sealed class MeController : ControllerBase
+public sealed class MeController(UserDirectory users, IConfiguration cfg) : ControllerBase
 {
     [HttpGet]
-    public IActionResult Get() => Ok(new
+    public async Task<IActionResult> Get(CancellationToken ct)
     {
-        username = User.UserName(),
-        name = User.FindFirst("name")?.Value ?? User.UserName(),
-        roles = User.RoleList(),
-        groups = User.Groups(),
-    });
+        // With Keycloak, the admin's user list learns about people as they sign in.
+        if (Auth.Mode(cfg) == AuthMode.Keycloak) await users.SyncFromTokenAsync(User, ct);
+        return Ok(new
+        {
+            username = User.UserName(),
+            name = User.FindFirst("name")?.Value ?? User.UserName(),
+            roles = User.RoleList(),
+            groups = User.Groups(),
+        });
+    }
 }

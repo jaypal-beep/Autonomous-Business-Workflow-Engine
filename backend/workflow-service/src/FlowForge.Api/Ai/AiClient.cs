@@ -25,14 +25,17 @@ public sealed class AiClient(HttpClient http)
         [property: JsonPropertyName("description")] string Description,
         [property: JsonPropertyName("language")] string Language,
         [property: JsonPropertyName("roles")] IReadOnlyList<string> Roles,
-        [property: JsonPropertyName("current_model")] ProcessModel? CurrentModel);
+        [property: JsonPropertyName("current_model")] ProcessModel? CurrentModel,
+        [property: JsonPropertyName("llm_model")] string? LlmModel);
 
-    public Task<GenerateResult> GenerateAsync(string description, string language, IReadOnlyList<string> roles, CancellationToken ct) =>
-        SendAsync(new Call(description, language, roles, null), ct);
+    /// <summary>llmModel: the model the admin chose (one of <c>Settings.Models</c>); null keeps the AI service's default.</summary>
+    public Task<GenerateResult> GenerateAsync(string description, string language, IReadOnlyList<string> roles, string? llmModel, CancellationToken ct) =>
+        SendAsync(new Call(description, language, roles, null, llmModel), ct);
 
     /// <summary>Chat refinement: the AI edits the current model and keeps the step ids it does not change.</summary>
-    public Task<GenerateResult> RefineAsync(string message, string language, IReadOnlyList<string> roles, ProcessModel current, CancellationToken ct) =>
-        SendAsync(new Call(message, language, roles, current), ct);
+    public Task<GenerateResult> RefineAsync(string message, string language, IReadOnlyList<string> roles, ProcessModel current, string? llmModel,
+                                            CancellationToken ct) =>
+        SendAsync(new Call(message, language, roles, current, llmModel), ct);
 
     private async Task<GenerateResult> SendAsync(Call body, CancellationToken ct)
     {

@@ -38,12 +38,20 @@ builder.Services.AddHttpClient("ai-health", c => { c.BaseAddress = new Uri(aiUrl
 builder.Services.AddScoped<VersionService>();
 builder.Services.AddScoped<LifecycleService>();
 builder.Services.AddScoped<ApplicationService>();
-builder.Services.AddKeycloak(builder.Configuration);
+builder.Services.AddScoped<InsightsService>();
+builder.Services.AddScoped<AdminService>();
+builder.Services.AddSingleton<UserDirectory>();
+builder.Services.AddFlowForgeAuth(builder.Configuration, builder.Environment);
 builder.Services.AddHealthChecks();
 
 var app = builder.Build();
 
 await Migrator.RunAsync(app.Services.GetRequiredService<NpgsqlDataSource>(), app.Logger);
+if (Auth.Mode(app.Configuration) == AuthMode.Local)
+{
+    app.Logger.LogWarning("AUTH_MODE=Local: people sign in without a password. For local development only.");
+    await LocalSeed.RunAsync(app.Services.GetRequiredService<NpgsqlDataSource>(), app.Logger);
+}
 
 app.UseMiddleware<ErrorMiddleware>();
 

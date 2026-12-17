@@ -11,7 +11,7 @@
       </div>
       @if (section() === 'users') {
         <button type="button" class="btn btn-primary reveal" style="--i:2" ffMagnetic (click)="inviting.set(!inviting())" [attr.aria-expanded]="inviting()">
-          <ff-icon [name]="inviting() ? 'close' : 'plus'" />{{ inviting() ? 'Close' : 'Invite user' }}
+          <ff-icon [name]="inviting() ? 'close' : 'plus'" />{{ inviting() ? 'Close' : 'Add user' }}
         </button>
       }
     </div>
@@ -23,21 +23,15 @@
     </nav>
 
     @if (unavailable(); as why) {
-      <ff-alert kind="warning" title="The admin service isn't connected yet">
-        {{ why }} The screens are ready; the backend endpoints under /api/v1/admin are still to be added.
-      </ff-alert>
+      <ff-alert kind="warning" title="Couldn't load Master admin">{{ why }}</ff-alert>
     }
 
     @if (stats(); as st) {
       <div class="grid-4">
-        <div class="card stat reveal" style="--i:3" ffSpotlight ffTilt><div class="k"><ff-icon name="users" [size]="16" />Active users</div><div class="v"><span [ffCount]="st.activeUsers">0</span></div>
-          <svg class="spark" viewBox="0 0 90 34" aria-hidden="true"><path pathLength="1" d="M0 28 L15 24 L30 26 L45 16 L60 18 L75 10 L90 6" fill="none" stroke="#ff9a3c" stroke-width="2"/></svg></div>
-        <div class="card stat reveal" style="--i:4" ffSpotlight ffTilt><div class="k"><ff-icon name="building" [size]="16" />Departments</div><div class="v"><span [ffCount]="st.departments">0</span></div>
-          <svg class="spark" viewBox="0 0 90 34" aria-hidden="true"><path pathLength="1" d="M0 20 L30 20 L45 14 L90 14" fill="none" stroke="#8b6cff" stroke-width="2"/></svg></div>
-        <div class="card stat reveal" style="--i:5" ffSpotlight ffTilt><div class="k"><ff-icon name="bolt" [size]="16" />Live workflows</div><div class="v"><span [ffCount]="st.liveWorkflows">0</span></div>
-          <svg class="spark" viewBox="0 0 90 34" aria-hidden="true"><path pathLength="1" d="M0 30 L15 26 L30 22 L45 22 L60 14 L75 12 L90 8" fill="none" stroke="#4fd6ff" stroke-width="2"/></svg></div>
-        <div class="card stat reveal" style="--i:6" ffSpotlight ffTilt><div class="k"><ff-icon name="clock" [size]="16" />Within time limit</div><div class="v"><span [ffCount]="st.withinSla">0</span><small>%</small></div>
-          <svg class="spark" viewBox="0 0 90 34" aria-hidden="true"><path pathLength="1" d="M0 16 L15 12 L30 14 L45 8 L60 10 L75 6 L90 4" fill="none" stroke="#34e0a1" stroke-width="2"/></svg></div>
+        <div class="card stat reveal" style="--i:3" ffSpotlight ffTilt><div class="k"><ff-icon name="users" [size]="16" />Active users</div><div class="v"><span [ffCount]="st.activeUsers">0</span></div></div>
+        <div class="card stat reveal" style="--i:4" ffSpotlight ffTilt><div class="k"><ff-icon name="building" [size]="16" />Departments</div><div class="v"><span [ffCount]="st.departments">0</span></div></div>
+        <div class="card stat reveal" style="--i:5" ffSpotlight ffTilt><div class="k"><ff-icon name="bolt" [size]="16" />Live workflows</div><div class="v"><span [ffCount]="st.liveWorkflows">0</span></div></div>
+        <div class="card stat reveal" style="--i:6" ffSpotlight ffTilt><div class="k"><ff-icon name="clock" [size]="16" />Within time limit</div><div class="v">@if (st.withinSla !== null) { <span [ffCount]="st.withinSla">0</span><small>%</small> } @else { <span title="No tasks with a time limit have finished or run late yet">-</span> }</div></div>
       </div>
     }
 
@@ -45,8 +39,8 @@
       @case ('users') {
         @if (inviting()) {
           <form class="card card-pad stack invite" style="--gap:14px" (submit)="sendInvite($event)" novalidate aria-labelledby="inv-title">
-            <h2 id="inv-title" class="h2">Invite a user</h2>
-            @if (inviteError()) { <ff-alert kind="error" title="Not sent">{{ inviteError() }}</ff-alert> }
+            <h2 id="inv-title" class="h2">Add a user</h2>
+            @if (inviteError()) { <ff-alert kind="error" title="Not added">{{ inviteError() }}</ff-alert> }
             <div class="grid-2">
               <div class="field"><label for="inv-name">Full name</label><input id="inv-name" class="input" autocomplete="off" [value]="invite().name" (input)="setInvite('name', val($event))" /></div>
               <div class="field"><label for="inv-email">Work email</label><input id="inv-email" class="input" type="email" autocomplete="off" [value]="invite().email" (input)="setInvite('email', val($event))" /></div>
@@ -55,10 +49,13 @@
                   <option value="PROCESS_OWNER">Process owner</option><option value="APPROVER">Approver</option><option value="PARTICIPANT">Officer</option>
                   <option value="AUDITOR">Auditor</option><option value="ADMIN">Master admin</option>
                 </select></div>
-              <div class="field"><label for="inv-dept">Department</label><input id="inv-dept" class="input" autocomplete="off" [value]="invite().department" (input)="setInvite('department', val($event))" /></div>
+              <div class="field"><label for="inv-dept">Department</label><select id="inv-dept" class="select" [value]="invite().department" (change)="setInvite('department', val($event))">
+                  <option value="">No department</option>
+                  @for (d of departments() ?? []; track d.id) { <option [value]="d.name">{{ d.name }}</option> }
+                </select></div>
             </div>
             <p class="small dim">No password is set here. They get a sign-in link and choose their own.</p>
-            <div class="row"><button type="submit" class="btn btn-primary" [disabled]="saving()"><ff-icon name="send" />Send invitation</button>
+            <div class="row"><button type="submit" class="btn btn-primary" [disabled]="saving()"><ff-icon name="plus" />Add user</button>
               <button type="button" class="btn btn-text" (click)="inviting.set(false)">Cancel</button></div>
           </form>
         }
@@ -85,7 +82,7 @@
                         <td><div class="who"><span class="av" [style.background]="color(i)" aria-hidden="true">{{ initials(u.name) }}</span>
                           <div><b>{{ u.name }}</b><small>{{ u.email }}</small></div></div></td>
                         <td><div class="row" style="--gap:4px">@for (r of u.roles; track r) { <span class="pill" [class]="'pill ' + pill(r)">{{ r === 'ADMIN' ? 'Master admin' : roleLabel(r) }}</span> }</div></td>
-                        <td class="muted">{{ u.department }}</td>
+                        <td class="muted">{{ u.department ?? '-' }}</td>
                         <td class="muted small">{{ u.lastActive ? when(u.lastActive) : 'Never' }}</td>
                         <td><button type="button" class="switch" role="switch" [attr.aria-checked]="u.active" [attr.aria-label]="'Access for ' + u.name" (click)="toggle(u)"></button></td>
                       </tr>
@@ -122,9 +119,10 @@
               <article class="card dept" [style.--i]="i" ffSpotlight ffTilt>
                 <div class="row" style="--gap:12px"><span class="dic"><ff-icon name="building" [size]="20" /></span>
                   <div class="grow"><h2 class="h3">{{ d.name }}</h2>@if (d.nameGu) { <p class="small gu" lang="gu" style="color:var(--saffron-2)">{{ d.nameGu }}</p> }</div>
-                  <span class="ring" [style.--p]="d.slaMet" [attr.aria-label]="d.slaMet + '% within time limit'">{{ d.slaMet }}%</span></div>
+                  @if (d.slaMet !== null) { <span class="ring" [style.--p]="d.slaMet" [attr.aria-label]="d.slaMet + '% within time limit'">{{ d.slaMet }}%</span> }
+                  @else { <span class="ring" [style.--p]="0" aria-label="No time-limit data yet" title="No tasks with a time limit yet">-</span> }</div>
                 <div class="dstats"><div><b>{{ d.officers }}</b><span>Officers</span></div><div><b>{{ d.liveServices }}</b><span>Live services</span></div></div>
-                <p class="small muted"><ff-icon name="user" [size]="13" /> Head: {{ d.head }}</p>
+                <p class="small muted"><ff-icon name="user" [size]="13" /> Head: {{ d.head ?? 'Not set' }}</p>
               </article>
             }
           </div>

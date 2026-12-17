@@ -7,6 +7,7 @@ import {
   saveAiSettings, savePolicies, setUserAccess,
   type AdminStats, type AdminUser, type AiSettings, type AuditEvent, type Department, type Policy, type RoleRow,
 } from '../../core/api';
+import { authMode } from '../../core/auth';
 import { Session } from '../../core/session';
 import { AlertComponent } from '../../shared/alert.component';
 import { IconComponent } from '../../shared/icon.component';
@@ -60,7 +61,7 @@ export class AdminComponent {
 
   protected readonly shownUsers = computed(() => {
     const q = this.query().toLowerCase(), r = this.roleFilter();
-    return (this.users() ?? []).filter((u) => (r === 'ALL' || u.roles.includes(r)) && (!q || `${u.name} ${u.email} ${u.department}`.toLowerCase().includes(q)));
+    return (this.users() ?? []).filter((u) => (r === 'ALL' || u.roles.includes(r)) && (!q || `${u.name} ${u.email ?? ''} ${u.department ?? ''}`.toLowerCase().includes(q)));
   });
   protected readonly maxRoleUsers = computed(() => Math.max(1, ...this.roles().map((r) => r.users)));
   protected readonly shownAudit = computed(() => {
@@ -83,7 +84,11 @@ export class AdminComponent {
   private load(s: Section) {
     this.dirty.set(false);
     const run = <T>(p: Promise<T>, set: (v: T) => void) => p.then(set).catch((e) => this.fail(e));
-    if (s === 'users') { run(adminUsers(), (u) => this.users.set(u)); run(adminRoles(), (r) => this.roles.set(r)); }
+    if (s === 'users') {
+      run(adminUsers(), (u) => this.users.set(u));
+      run(adminRoles(), (r) => this.roles.set(r));
+      run(adminDepartments(), (d) => this.departments.set(d)); // for the Add user form
+    }
     if (s === 'departments') run(adminDepartments(), (d) => this.departments.set(d));
     if (s === 'policies') run(adminPolicies(), (p) => this.policies.set(p));
     if (s === 'ai') run(aiSettings(), (a) => this.ai.set(a));
@@ -122,7 +127,10 @@ export class AdminComponent {
       this.users.update((list) => [u, ...(list ?? [])]);
       this.inviting.set(false);
       this.invite.set({ name: '', email: '', role: 'PROCESS_OWNER', department: '' });
-      this.session.show({ title: `Invitation sent to ${u.name}`, text: 'They choose their own password when they first sign in.' });
+      this.session.show({
+        title: `${u.name} added`,
+        text: authMode() === 'local' ? 'They can sign in now.' : 'Create their Keycloak account with the same email so they can sign in.',
+      });
     } catch (err) {
       this.inviteError.set(errorText(err));
     } finally {

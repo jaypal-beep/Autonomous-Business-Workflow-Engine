@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 import { RouterLink, RouterLinkActive } from '@angular/router';
-import { keycloak } from '../core/auth';
+import { signOut } from '../core/auth';
 import { Session } from '../core/session';
 import { IconComponent } from './icon.component';
 
@@ -118,5 +118,5 @@ export class SidebarComponent {
 
   protected readonly roleText = computed(() => this.session.roles().map((r) => ROLE_LABEL[r] ?? r).join(' · ') || 'Citizen');
 
-  protected signOut() { keycloak.logout({ redirectUri: window.location.origin }); }
+  protected signOut() { signOut(); }
 }

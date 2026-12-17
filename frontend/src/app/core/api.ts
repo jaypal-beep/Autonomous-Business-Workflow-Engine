@@ -32,9 +32,9 @@ export type VersionRow = { number: number; cause: string; status: string; author
 export type Turn = { role: 'USER' | 'ASSISTANT'; text: string; version: number | null; at: string };
 export type ProcessRow = {
   key: string; name: string; status: string; updated_at: string; latest_version: number | null; live_version?: number | null;
-  /** Display name of the process owner (SRS S-02). Optional until the backend sends it. */
+  /** Display name of the process owner (SRS S-02). */
   owner?: string | null;
-  /** When any version was last made live (SRS FR-016). Optional until the backend sends it. */
+  /** When any version was last made live (SRS FR-016). */
   last_deployed_at?: string | null;
 };
 export type ApprovalItem = {
@@ -127,16 +127,17 @@ export const fmtHours = (h: number | null | undefined) =>
   h == null ? '-' : h < 1 ? `${Math.round(h * 60)} min` : h < 24 ? `${+h.toFixed(1)} h` : `${+(h / 24).toFixed(1)} days`;
 export const fmtDateTime = (iso: string | null | undefined) => (iso ? dateTimeFmt.format(new Date(iso)) : '-');
 
-// ───────── Master admin (backend endpoints to be added; see docs/handoff/insights-api.md) ─────────
+// ───────── Master admin (/api/v1/admin, ADMIN only) ─────────
 export type AdminUser = {
-  id: string; name: string; email: string; roles: string[]; department: string; lastActive: string | null; active: boolean;
+  id: string; name: string; email: string | null; roles: string[]; department: string | null; lastActive: string | null; active: boolean;
 };
-export type Department = { id: string; name: string; nameGu: string | null; head: string; officers: number; liveServices: number; slaMet: number };
+/** slaMet: % of tasks with a time limit done on time; null until there are any. */
+export type Department = { id: string; name: string; nameGu: string | null; head: string | null; officers: number; liveServices: number; slaMet: number | null };
 export type RoleRow = { code: string; name: string; users: number; permissions: string[] };
 export type Policy = { key: string; label: string; description: string; value: number | boolean; unit?: string; min?: number; max?: number };
 export type AiSettings = { provider: string; model: string; keyConfigured: boolean; gujarati: boolean; autoFix: boolean; maxSteps: number };
 export type AuditEvent = { at: string; actor: string; action: string; target: string; detail: string | null };
-export type AdminStats = { activeUsers: number; departments: number; liveWorkflows: number; withinSla: number };
+export type AdminStats = { activeUsers: number; departments: number; liveWorkflows: number; withinSla: number | null };
 
 const A = '/api/v1/admin';
 export const adminStats = () => api<AdminStats>(`${A}/stats`);

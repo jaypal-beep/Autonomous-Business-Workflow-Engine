@@ -44,7 +44,14 @@ Then open http://localhost:8088.
 
 ## Develop without Docker
 
-* Backend: `cd backend/workflow-service && dotnet test tests/FlowForge.Api.Tests` (needs the .NET 8 SDK; running the API needs PostgreSQL and Keycloak)
-* AI service: `cd backend/ai-service && pip install -r requirements-dev.txt && pytest`
-* Frontend: `cd frontend && npm install && npm start` (proxies `/api` and `/auth` like nginx)
-* Frontend without any backend: `npm run preview`, then open `http://localhost:4200/?as=owner` (or `approver`, `clerk`, `applicant`): fixture data, no sign-in, dev-only
+* Backend: `cd backend/workflow-service && dotnet test tests/FlowForge.Api.Tests` (needs the .NET 8 SDK; running the API needs
+  PostgreSQL). In Development the API signs people in itself (`AUTH_MODE=Local`), so Keycloak isn't needed: see
+  `backend/workflow-service/README.md`.
+* AI service: `cd backend/ai-service && python -m venv .venv && .venv\Scripts\pip install -r requirements-dev.txt && .venv\Scripts\pytest`,
+  then run it with `.venv\Scripts\python -m uvicorn app.main:app --port 8000`. Without an OpenAI key it returns a sample workflow.
+* Frontend: `cd frontend && npm install && npm start`, then open http://localhost:4200. It proxies `/api` to the API on 8081.
+  With local sign-in it shows a "sign in as" list of the people in the database.
+* Frontend against a teammate's API: the dev server sends `/api` to `FLOWFORGE_API` (default `http://127.0.0.1:8081`,
+  see `frontend/proxy.conf.js`). In PowerShell: `$env:FLOWFORGE_API = "http://<their-ip>:8081"; npm start`. The API
+  machine starts the API with `dotnet run --launch-profile http --urls http://0.0.0.0:8081` and allows port 8081
+  through its firewall.

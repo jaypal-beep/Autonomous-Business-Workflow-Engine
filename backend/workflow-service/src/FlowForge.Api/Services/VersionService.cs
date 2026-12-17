@@ -48,8 +48,9 @@ public sealed class VersionService(NpgsqlDataSource db, AiClient ai)
     {
         var started = DateTime.UtcNow;
         await using var c = await db.OpenConnectionAsync(ct);
+        var prefs = await AiPrefsAsync(c, language);
         var roles = await KnownRolesAsync(c);
-        var result = await ai.GenerateAsync(description, language, roles, ct);
+        var result = await ai.GenerateAsync(description, language, roles, prefs.Model, ct);
         await using var tx = await c.BeginTransactionAsync(ct);
         var saved = await SaveAsync(c, tx, result.Model, "GENERATE", user, roles);
         await TurnAsync(c, tx, saved, "USER", description, language, (int)(DateTime.UtcNow - started).TotalMilliseconds);
@@ -62,8 +63,9 @@ public sealed class VersionService(NpgsqlDataSource db, AiClient ai)
         var started = DateTime.UtcNow;
         await using var c = await db.OpenConnectionAsync(ct);
         var current = await EditableModelAsync(c, key);
+        var prefs = await AiPrefsAsync(c, language);
         var roles = await KnownRolesAsync(c);
-        var result = await ai.RefineAsync(message, language, roles, current, ct);
+        var result = await ai.RefineAsync(message, language, roles, current, prefs.Model, ct);
         // The workflow keeps its identity whatever the AI returns.
         var pm = result.Model with { Key = key };
         await using var tx = await c.BeginTransactionAsync(ct);
@@ -140,17 +142,31 @@ public sealed class VersionService(NpgsqlDataSource db, AiClient ai)
             select p.key, p.name, p.status, p.updated_at as updatedat,
                    (select max(v.number) from process_version v where v.process_id = p.id) as latestversion,
                    (select v.number from deployment d join process_version v on v.id = d.version_id
-                     where v.process_id = p.id and d.status = 'LIVE' order by d.id desc limit 1) as liveversion
-            from process p where p.tenant_id = 'default' order by p.updated_at desc
+                     where v.process_id = p.id and d.status = 'LIVE' order by d.id desc limit 1) as liveversion,
+                   coalesce(u.name, p.owner_id) as owner,
+                   (select max(d.deployed_at) from deployment d join process_version v on v.id = d.version_id
+                     where v.process_id = p.id) as lastdeployedat
+            from process p left join app_user u on u.tenant_id = p.tenant_id and u.username = p.owner_id
+            where p.tenant_id = 'default' order by p.updated_at desc
             """)).ToList();
     }
 
     // ---------------------------------------------------------------------------------------------
 
+    /// <summary>The admin's AI settings; Gujarati text is refused when the admin turned it off.</summary>
+    private static async Task<AiPrefs> AiPrefsAsync(NpgsqlConnection c, string language)
+    {
+        var prefs = await Settings.AiAsync(c);
+        if (language == "gu" && !prefs.Gujarati)
+            throw new BadRequestException("Gujarati descriptions are turned off by the admin. Please write in English.");
+        return prefs;
+    }
+
     private async Task<Saved> SaveAsync(NpgsqlConnection c, NpgsqlTransaction tx, ProcessModel pm, string cause, string user,
                                         IReadOnlyList<string> roles)
     {
         var issues = ModelValidator.Validate(pm, roles);
+        issues.AddRange(PolicyCheck.Validate(pm, await Settings.PolicyValuesAsync(c, tx), (await Settings.AiAsync(c, tx)).MaxSteps));
         var ok = !ModelValidator.HasErrors(issues);
         var xml = ok ? BpmnGenerator.Generate(pm) : null;
         var pmJson = Json.Write(pm);

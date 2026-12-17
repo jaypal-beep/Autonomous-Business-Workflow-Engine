@@ -45,6 +45,7 @@ class GenerateRequest(BaseModel):
     language: Literal["en", "gu"] = "en"
     current_model: ProcessModel | None = None   # set for chat refinement ("add fire NOC ...")
     roles: list[str] | None = None              # department role catalogue
+    llm_model: Literal["gpt-4.1", "gpt-4.1-mini"] | None = None   # the admin's choice (FlowForge AI settings)
 
 
 class GenerateResponse(BaseModel):

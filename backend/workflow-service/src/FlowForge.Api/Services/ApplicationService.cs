@@ -63,7 +63,8 @@ public sealed class ApplicationService(NpgsqlDataSource db, TimeProvider clock)
         select t.id, t.application_id, t.step_id, t.name, t.role, t.assignee, t.candidate_group, t.status, t.created_at, t.due_at,
                a.reference, a.version_id, p.key as process_key, p.name as process_name, a.started_by, a.variables::text as variables
         from app_task t join application a on a.id = t.application_id join process p on p.id = a.process_id
-        """;
+
+        """; // the blank line keeps a line break at the end, so "+ where ..." can follow
 
     public async Task<List<LiveService>> LiveServicesAsync(CancellationToken ct)
     {

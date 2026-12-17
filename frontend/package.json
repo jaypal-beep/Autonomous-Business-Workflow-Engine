@@ -4,8 +4,9 @@
   "version": "0.2.0",
   "scripts": {
     "start": "ng serve",
+    "start:lan": "ng serve --host 0.0.0.0",
     "build": "ng build",
-    "preview": "ng serve --configuration preview"
+    "preview": "ng serve"
   },
   "dependencies": {
     "@angular/common": "~17.3.0",

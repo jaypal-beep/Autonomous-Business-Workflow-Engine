@@ -104,7 +104,8 @@ class LlmError(RuntimeError):
     pass
 
 
-def generate(description: str, language: str, current: dict | None = None, roles: list[str] | None = None) -> ProcessModel:
+def generate(description: str, language: str, current: dict | None = None, roles: list[str] | None = None,
+             model: str | None = None) -> ProcessModel:
     key = api_key()
     if not key:
         raise LlmError("no API key configured")
@@ -120,7 +121,7 @@ def generate(description: str, language: str, current: dict | None = None, roles
         {"role": "user", "content": user},
     ]
     for attempt in (1, 2):
-        content = _call(key, messages)
+        content = _call(key, messages, model or MODEL)
         try:
             return ProcessModel.model_validate_json(content)
         except ValidationError as e:
@@ -130,9 +131,9 @@ def generate(description: str, language: str, current: dict | None = None, roles
     raise LlmError("model output was not a valid process model")
 
 
-def _call(key: str, messages: list[dict]) -> str:
+def _call(key: str, messages: list[dict], model: str) -> str:
     body = {
-        "model": MODEL,
+        "model": model,
         "temperature": 0.1,
         "messages": messages,
         "response_format": {"type": "json_schema", "json_schema": {"name": "process_model", "strict": True, "schema": PM_SCHEMA}},

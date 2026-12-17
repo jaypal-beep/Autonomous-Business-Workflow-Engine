@@ -120,6 +120,5 @@ Hackethon_2.0/
 ├── frontend/                      # Angular 17.3
 │   ├── Dockerfile · nginx.conf · angular.json · proxy.conf.json
 │   ├── src/app/  core/ (api, auth, session, theme) · shared/ (UX4G components, diagram) · pages/
-│   └── preview/  dev-only API stub + fixture (`npm run preview`)
 └── archive/                       # replaced Java service and React app, not built
 ```

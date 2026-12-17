@@ -25,7 +25,9 @@ public sealed record ProcessRow(
     [property: JsonPropertyName("status")] string Status,
     [property: JsonPropertyName("updated_at")] DateTime UpdatedAt,
     [property: JsonPropertyName("latest_version")] int? LatestVersion,
-    [property: JsonPropertyName("live_version")] int? LiveVersion);
+    [property: JsonPropertyName("live_version")] int? LiveVersion,
+    [property: JsonPropertyName("owner")] string? Owner,
+    [property: JsonPropertyName("last_deployed_at")] DateTime? LastDeployedAt);
 
 public sealed record ApprovalItem(long Id, string ProcessKey, string ProcessName, int Version, string Maker,
                                   string? MakerComment, DateTime SubmittedAt, string? TestStatus);

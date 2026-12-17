@@ -40,15 +40,24 @@
 .studio { display: block; }
 .canvas { min-height: 520px; display: flex; flex-direction: column; overflow: hidden; }
 .vhead { display: flex; align-items: center; gap: 12px; padding: 0 18px; border-bottom: 1px solid var(--line); }
-.vtabs { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; }
-.vtabs button { position: relative; height: 54px; padding: 0 12px; border: 0; background: none; color: var(--muted); font: 500 13.5px var(--f-body); cursor: pointer;
+.vtabs { display: flex; gap: 0; overflow-x: auto; scrollbar-width: none; min-width: 0; flex: 1; }
+.vtabs button { position: relative; height: 54px; padding: 0 10px; flex: none; border: 0; background: none; color: var(--muted); font: 500 13.5px var(--f-body); cursor: pointer;
   display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; transition: color .2s; }
 .vtabs button:hover { color: var(--text); }
 .vtabs button[aria-selected=true] { color: var(--text); font-weight: 600; }
 .vtabs button[aria-selected=true]::after { content: ''; position: absolute; left: 10px; right: 10px; bottom: -1px; height: 2px; border-radius: 2px; background: var(--ink); }
 .vtabs button span { font-size: 11px; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 99px; display: grid; place-items: center; background: var(--panel-3); color: var(--muted); font-weight: 600; }
 .vtabs button span.bad { background: var(--bad-bg); color: var(--bad); }
-.bpmn { margin-left: auto; font-size: 11px; font-weight: 600; color: var(--dim); padding: 4px 9px; border-radius: 8px; border: 1px solid var(--line); white-space: nowrap; }
+.exp { margin-left: auto; position: relative; flex: none; }
+.exp-m { position: absolute; right: 0; top: calc(100% + 6px); z-index: 20; width: 230px; padding: 6px; border-radius: 14px; background: var(--panel);
+  border: 1px solid var(--line-2); box-shadow: var(--shadow-l); display: flex; flex-direction: column; }
+.exp-m button { display: flex; align-items: center; gap: 10px; height: 38px; padding: 0 10px; border: 0; border-radius: 10px; background: none;
+  color: var(--text); font: 500 13.5px var(--f-body); cursor: pointer; text-align: left; transition: background-color .2s; }
+.exp-m button:hover:not(:disabled) { background: var(--panel-2); }
+.exp-m button:disabled { opacity: .5; cursor: not-allowed; }
+.exp-m button span { flex: 1; }
+.exp-m button small { font-size: 11.5px; color: var(--dim); }
+.exp-m ff-icon { color: var(--muted); }
 .panel { position: relative; padding: 18px; flex: 1; }
 .panel.dots { display: flex; flex-direction: column; }
 .panel.dots ff-flow-map { flex: 1; }
@@ -75,7 +84,6 @@
   .fact { padding: 14px; gap: 10px; }
   .fi { width: 36px; height: 36px; }
   .hd-ic { display: none; }
-  .bpmn { display: none; }
   .vhead { padding: 0 8px; }
   .canvas { min-height: 420px; }
 }

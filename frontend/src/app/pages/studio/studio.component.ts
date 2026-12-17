@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked, viewChild, HostListener } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
 import { map } from 'rxjs';
@@ -14,6 +14,7 @@ import { CountDirective, MagneticDirective, SpotlightDirective, confetti, reduce
 import { AiTagComponent, StatusTagComponent } from '../../shared/tags.component';
 import { TextareaComponent } from '../../shared/textarea.component';
 import { ChatPanelComponent } from './chat-panel.component';
+import { ModelViewsComponent } from './model-views.component';
 import { HistoryComponent } from './history.component';
 import { TestRunComponent } from './test-run.component';
 import { StepEditorComponent } from './step-editor.component';
@@ -25,7 +26,7 @@ const TYPE: Record<string, { label: string; icon: string }> = {
   serviceTask: { label: 'Automatic', icon: 'bolt' }, decision: { label: 'Decision', icon: 'flows' },
 };
 const FORGE_LINES = ['Reading the description…', 'Finding the roles…', 'Adding the rules…', 'Checking every path can finish…', 'Drawing the map…'];
-type TabId = 'diagram' | 'steps' | 'checks' | 'test' | 'history';
+type TabId = 'diagram' | 'steps' | 'forms' | 'rules' | 'checks' | 'test' | 'history';
 
 @Component({
   standalone: true,
@@ -33,7 +34,7 @@ type TabId = 'diagram' | 'steps' | 'checks' | 'test' | 'history';
   imports: [
     AlertComponent, BreadcrumbComponent, DecisionFormComponent, FlowMapComponent, IconComponent, BusyComponent, LoadingComponent,
     CountDirective, MagneticDirective, SpotlightDirective, AiTagComponent, StatusTagComponent, TextareaComponent,
-    ChatPanelComponent, HistoryComponent, TestRunComponent, StepEditorComponent,
+    ChatPanelComponent, HistoryComponent, TestRunComponent, StepEditorComponent, ModelViewsComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './studio.component.html',
@@ -47,6 +48,59 @@ export class StudioComponent {
   protected readonly v = signal<VersionView | null>(null);
   protected readonly loadError = signal<string | null>(null);
   protected readonly tab = signal<TabId>('diagram');
+  protected readonly exportOpen = signal(false);
+  @HostListener('document:click', ['$event'])
+  protected closeExport(e: Event) { if (this.exportOpen() && !(e.target as Element).closest?.('.exp')) this.exportOpen.set(false); }
+
+  // ───── Export (SRS FR-018): BPMN XML, decision rules, forms, printable summary ─────
+  private save(name: string, text: string, type: string) {
+    const url = URL.createObjectURL(new Blob([text], { type }));
+    Object.assign(document.createElement('a'), { href: url, download: name }).click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    this.exportOpen.set(false);
+  }
+  private file(ext: string) { const v = this.v()!; return `${v.processKey}-v${v.version}.${ext}`; }
+  protected exportBpmn() { const v = this.v(); if (v?.bpmnXml) this.save(this.file('bpmn'), v.bpmnXml, 'application/xml'); }
+  protected exportRules() {
+    const m = this.v()!.model;
+    const rules = m.steps.filter((s) => s.type === 'decision').map((d) => ({
+      id: d.id, name: d.name_en, nameGu: d.name_gu,
+      routes: m.flows.filter((f) => f.source === d.id).map((f) => ({ label: f.label, condition: f.condition, to: f.target })),
+    }));
+    this.save(this.file('rules.json'), JSON.stringify({ process: m.key, version: this.v()!.version, decisions: rules }, null, 2), 'application/json');
+  }
+  protected exportForms() {
+    const m = this.v()!.model;
+    const forms = m.steps.filter((s) => s.type === 'userTask').map((s) => ({ step: s.id, name: s.name_en, role: s.role, fields: s.form ?? [] }));
+    this.save(this.file('forms.json'), JSON.stringify({ process: m.key, version: this.v()!.version, forms }, null, 2), 'application/json');
+  }
+  /** A clean printable page; the browser's "Save as PDF" makes the PDF summary. */
+  protected printSummary() {
+    const v = this.v()!, m = v.model;
+    const esc = (t: unknown) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+    const name = (id: string) => m.steps.find((s) => s.id === id)?.name_en ?? id;
+    const rows = m.steps.map((s, i) => `<tr><td>${i + 1}</td><td><b>${esc(s.name_en)}</b>${s.name_gu ? `<br><span class="gu">${esc(s.name_gu)}</span>` : ''}</td>
+      <td>${esc(s.type)}</td><td>${esc(s.role ? roleLabel(s.role) : '-')}</td><td>${s.sla_days ?? '-'}</td><td>${(s.form ?? []).map((f) => esc(f.label_en)).join(', ') || '-'}</td></tr>`).join('');
+    const rules = m.flows.filter((f) => f.condition || f.label).map((f) =>
+      `<tr><td>${esc(name(f.source))}</td><td>${esc(f.label ?? '')}</td><td><code>${esc(f.condition ?? 'otherwise')}</code></td><td>${esc(name(f.target))}</td></tr>`).join('');
+    const html = `<!doctype html><html><head><meta charset="utf-8"><title>${esc(m.name_en)} v${v.version}</title><style>
+      body{font:13px/1.5 Inter,system-ui,sans-serif;color:#111;margin:32px}h1{font-size:22px;margin:0}h2{font-size:15px;margin:24px 0 8px}
+      .meta{color:#555;margin:4px 0 16px}table{width:100%;border-collapse:collapse}th{background:#111;color:#fff;text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.04em}
+      th,td{padding:7px 9px;border-bottom:1px solid #ddd;vertical-align:top}.gu{color:#555}code{font-size:12px}</style></head><body>
+      <h1>${esc(m.name_en)}${m.name_gu ? ' · ' + esc(m.name_gu) : ''}</h1>
+      <div class="meta">Version ${v.version} · ${esc(v.status)} · ${esc(v.author ?? '')} · ${esc(fmtDateTime(v.createdAt))}</div>
+      <h2>Steps</h2><table><tr><th>#</th><th>Step</th><th>Type</th><th>Who</th><th>Days</th><th>Form</th></tr>${rows}</table>
+      ${rules ? `<h2>Decision rules</h2><table><tr><th>Decision</th><th>Route</th><th>If</th><th>Go to</th></tr>${rules}</table>` : ''}
+      <h2>Checks</h2><p>${v.issues.length ? v.issues.map((i) => esc(i.severity + ' ' + i.code + ': ' + i.message)).join('<br>') : 'No problems found.'}</p>
+      </body></html>`;
+    const w = window.open('', '_blank');
+    if (!w) { this.session.show({ title: 'Allow pop-ups to print the summary', bad: true }); return; }
+    w.document.write(html);
+    w.document.close();
+    w.focus();
+    setTimeout(() => w.print(), 300);
+    this.exportOpen.set(false);
+  }
   protected readonly busy = signal<string | null>(null);
   protected readonly actionError = signal<string | null>(null);
   protected readonly testRun = signal<TestRun | null>(null);
@@ -88,6 +142,8 @@ export class StudioComponent {
     return [
       { id: 'diagram' as TabId, label: 'Map', n: null as number | null },
       { id: 'steps' as TabId, label: 'Steps', n: v?.model.steps.length ?? 0 },
+      { id: 'forms' as TabId, label: 'Forms', n: v?.model.steps.filter((s) => s.type === 'userTask').length ?? 0 },
+      { id: 'rules' as TabId, label: 'Rules', n: v?.model.steps.filter((s) => s.type === 'decision').length ?? 0 },
       { id: 'checks' as TabId, label: 'Checks', n: v?.issues.length || null },
       { id: 'test' as TabId, label: 'Test run', n: null },
       { id: 'history' as TabId, label: 'History', n: null },

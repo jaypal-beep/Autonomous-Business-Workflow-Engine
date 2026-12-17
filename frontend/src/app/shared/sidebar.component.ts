@@ -82,6 +82,10 @@ const ROLE_LABEL: Record<string, string> = {
           <a class="nav" [routerLink]="l.link" routerLinkActive="active" ariaCurrentWhenActive="page"><ff-icon [name]="l.icon" [size]="17" />{{ l.label }}</a>
         }
       }
+      @if (!session.isAdmin() && session.isAuditor()) {
+        <p class="label">Audit</p>
+        <a class="nav" routerLink="/admin/audit" routerLinkActive="active" ariaCurrentWhenActive="page"><ff-icon name="audit" [size]="17" />Audit log</a>
+      }
     </nav>
 
     @if (session.me()) {

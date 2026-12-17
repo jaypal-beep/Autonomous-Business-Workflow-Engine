@@ -284,8 +284,8 @@ html[data-theme=dark] .stage.done .o { color: #08200a; }
 
 /* ───────── Empty, loading ───────── */
 .empty { text-align: center; padding: 48px 24px; display: flex; flex-direction: column; align-items: center; gap: 12px; }
-.empty .orb { width: 60px; height: 60px; border-radius: 18px; display: grid; place-items: center; color: #fff;
-  background: linear-gradient(150deg, #ffbf7d, #ff7a2f 45%, #e7609d); box-shadow: 0 16px 34px -14px rgba(255, 122, 47, .7); }
+.empty .orb { width: 56px; height: 56px; border-radius: 16px; display: grid; place-items: center; color: var(--text);
+  background: var(--panel-2); border: 1px solid var(--line); }
 .spinner { width: 22px; height: 22px; border-radius: 50%; border: 2.5px solid var(--line-2); border-top-color: var(--ink); animation: ff-spin .8s linear infinite; flex: none; }
 .spinner.sm { width: 16px; height: 16px; border-width: 2px; }
 .btn-primary .spinner { border-color: rgba(255, 255, 255, .3); border-top-color: var(--ink-text); }

@@ -45,6 +45,7 @@ export class AdminComponent {
   protected readonly roleLabel = roleLabel;
 
   protected readonly unavailable = signal<string | null>(null);
+  protected readonly loadTitle = computed(() => (this.section() === 'audit' ? "Couldn't load the audit log" : "Couldn't load Master admin"));
   protected readonly users = signal<AdminUser[] | null>(null);
   protected readonly roles = signal<RoleRow[]>([]);
   protected readonly departments = signal<Department[] | null>(null);
@@ -143,7 +144,7 @@ export class AdminComponent {
       policyPack().then((p) => { this.pack.set(p); this.noPack.set(false); }).catch(() => this.noPack.set(true));
     }
     if (s === 'ai') run(aiSettings(), (a) => this.ai.set(a));
-    if (s === 'audit') run(auditLog(), (a) => this.audit.set(a));
+    if (s === 'audit') run(auditLog(!this.session.isAdmin()), (a) => this.audit.set(a));
   }
 
   protected initials(n: string) { return n.split(/\s+/).map((p) => p[0] ?? '').join('').slice(0, 2).toUpperCase(); }

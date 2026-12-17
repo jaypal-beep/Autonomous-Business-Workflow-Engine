@@ -1,8 +1,8 @@
-@if (session.loaded() && !session.isAdmin()) {
+@if (session.loaded() && !session.isAdmin() && !(session.isAuditor() && section() === 'audit')) {
   <ff-alert kind="info" title="Only administrators can open Master admin">Ask your administrator for the Admin role.</ff-alert>
 } @else {
   <div class="stack" style="--gap:20px">
-    <div class="crumb reveal"><a routerLink="/admin/users">Master admin</a><span aria-hidden="true">/</span><span aria-current="page">{{ info().label }}</span></div>
+    <div class="crumb reveal">@if (session.isAdmin()) { <a routerLink="/admin/users">Master admin</a> } @else { <span>Audit</span> }<span aria-hidden="true">/</span><span aria-current="page">{{ info().label }}</span></div>
 
     <div class="page-head reveal" style="--i:1">
       <h1 class="h1">{{ info().label }}
@@ -21,7 +21,7 @@
     </div>
 
     @if (unavailable(); as why) {
-      <ff-alert kind="warning" title="Couldn't load Master admin">{{ why }}</ff-alert>
+      <ff-alert kind="warning" [title]="loadTitle()">{{ why }}</ff-alert>
     }
 
     @switch (section()) {

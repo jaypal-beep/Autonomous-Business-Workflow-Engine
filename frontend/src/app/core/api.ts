@@ -189,4 +189,5 @@ export const policyPack = () => api<PolicyPack>(`${A}/policy-pack`);
 export const savePolicyRule = (r: PolicyRule) => api<PolicyRule>(`${A}/policy-pack/${encodeURIComponent(r.code)}`, { method: 'PUT', body: JSON.stringify(r) });
 export const slaCalendar = () => api<SlaCalendar>(`${A}/sla-calendar`);
 export const saveSlaCalendar = (c: SlaCalendar) => api<SlaCalendar>(`${A}/sla-calendar`, { method: 'PUT', body: JSON.stringify(c) });
-export const auditLog = () => api<AuditEvent[]>(`${A}/audit`);
+/** Admins read the admin feed; auditors read GET /api/v1/audit (SRS API table: ADMIN, AUDITOR). */
+export const auditLog = (auditor = false) => api<AuditEvent[]>(auditor ? '/api/v1/audit' : `${A}/audit`);

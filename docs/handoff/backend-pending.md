@@ -18,7 +18,7 @@
 For: backend (FlowForge.Api, `backend/workflow-service`) · From: frontend · Checked against `dev` at `65f632e` · 17 Dec 2026
 
 I compared every API call in `frontend/src/app/core/api.ts` with the routes in `Controllers/*.cs`.
-**Everything the frontend already used works.** The redesigned screens call **8 endpoints that don't exist yet**, plus
+**Everything the frontend already used works.** The redesigned screens call **9 endpoints that don't exist yet**, plus
 **3 small additions to existing responses**. Until they exist, those screens fall back as follows:
 
 - tasks: navigate without claiming;
@@ -243,6 +243,12 @@ The table `policy_rule` already exists **but is empty**, and `PolicyCheck` doesn
 - Audit: `CHANGE_SLA_CALENDAR`.
 
 ---
+
+### 9. `GET /api/v1/audit` for auditors (S-09, SRS API table: "Query audit trail · ADMIN, AUDITOR")
+
+- Auditors now get an **Audit log** link. The page calls `GET /api/v1/audit`; admins keep using `GET /api/v1/admin/audit`.
+- Add a small controller with `[Authorize(Roles = "ADMIN,AUDITOR")]` that returns the same `List<AuditLine>` (`AdminService.AuditAsync`). Read-only; no write routes.
+- Until it exists, an auditor sees "Couldn't load Master admin" on that page.
 
 ## Priority 3: small additions to existing responses (all optional, the UI hides what's missing)
 

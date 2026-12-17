@@ -118,7 +118,17 @@
                 [tabIndex]="tab() === t.id ? 0 : -1" (click)="tab.set(t.id)" (keydown)="onTabKey($event, i)">{{ t.label }}@if (t.n !== null) { <span [class.bad]="t.id === 'checks' && errors().length">{{ t.n }}</span> }</button>
             }
           </div>
-          <span class="bpmn">BPMN 2.0</span>
+          <div class="exp">
+            <button type="button" class="btn btn-ghost btn-sm" aria-haspopup="menu" [attr.aria-expanded]="exportOpen()" (click)="exportOpen.set(!exportOpen())"><ff-icon name="download" [size]="15" />Export</button>
+            @if (exportOpen()) {
+              <div class="exp-m" role="menu" (keydown.escape)="exportOpen.set(false)">
+                <button type="button" role="menuitem" [disabled]="!v.bpmnXml" (click)="exportBpmn()"><ff-icon name="flows" [size]="15" /><span>BPMN XML</span><small>.bpmn</small></button>
+                <button type="button" role="menuitem" (click)="exportRules()"><ff-icon name="steps" [size]="15" /><span>Decision rules</span><small>.json</small></button>
+                <button type="button" role="menuitem" (click)="exportForms()"><ff-icon name="edit" [size]="15" /><span>Forms</span><small>.json</small></button>
+                <button type="button" role="menuitem" (click)="printSummary()"><ff-icon name="audit" [size]="15" /><span>Summary</span><small>PDF</small></button>
+              </div>
+            }
+          </div>
         </div>
 
         <div class="panel" [class.dots]="tab() === 'diagram'" [id]="'panel-' + tab()" role="tabpanel" [attr.aria-labelledby]="'tab-' + tab()">
@@ -150,6 +160,8 @@
                 }
               </ol>
             }
+            @case ('forms') { <ff-model-views [v]="v" mode="forms" /> }
+            @case ('rules') { <ff-model-views [v]="v" mode="rules" /> }
             @case ('checks') {
               @if (v.issues.length === 0) {
                 <ff-alert kind="success" title="No problems found">Every step is connected, assigned and has a time limit. Every path can finish.</ff-alert>

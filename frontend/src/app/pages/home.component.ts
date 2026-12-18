@@ -55,13 +55,15 @@ type Risk = { level: 'High' | 'Medium' | 'Low'; why: string };
     .big { font: 600 40px/1 var(--f-display); letter-spacing: -.04em; }
     .big small { font: 500 14px var(--f-body); letter-spacing: 0; color: var(--muted); margin-left: 6px; }
     .meter { position: relative; height: 10px; border-radius: 99px; background: var(--panel-3); }
-    .meter i { position: absolute; inset: 0 auto 0 0; border-radius: inherit; background: linear-gradient(90deg, #4fcf7f, #1e8f4e);
+    .meter i { position: absolute; inset: 0 auto 0 0; border-radius: inherit; background: var(--ok); min-width: 6px;
       transform-origin: left; animation: ff-grow-x 1.1s var(--ease) both; }
-    .meter i.over { background: linear-gradient(90deg, #ffbf7d, #ff7a2f); }
+    .meter i.over { background: #f08a24; }
     .meter .t { position: absolute; top: -5px; bottom: -5px; width: 2px; border-radius: 2px; background: var(--text); }
     .scale { display: flex; justify-content: space-between; font-size: 11.5px; color: var(--dim); }
     .base { font-size: 12.5px; color: var(--muted); padding-top: 12px; border-top: 1px dashed var(--line-2); display: flex; gap: 6px; align-items: center; }
     .base b { color: var(--text); }
+    .base .gain { margin-left: auto; font-weight: 700; color: var(--ok); white-space: nowrap; }
+    .none-yet { font-size: 13.5px; color: var(--muted); }
 
     /* Pipeline: a mini board, one column per stage of the status trail. */
     .board { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
@@ -238,18 +240,25 @@ type Risk = { level: 'High' | 'Medium' | 'Low'; why: string };
                   <span [class]="'pill ' + (onTarget() ? 'pill-ok' : 'pill-warn')">{{ onTarget() ? 'On target' : 'Above target' }}</span>
                 }
               </div>
-              <div>
-                <div class="big">{{ hours(median()) }}<small>median</small></div>
-                <p class="small muted" style="margin-top:6px">From first description to live · target {{ hours(target()) }}</p>
-              </div>
-              <div>
-                <div class="meter" role="img" [attr.aria-label]="'Median ' + hours(median()) + ' against a target of ' + hours(target())">
-                  <i [class.over]="!onTarget()" [style.width.%]="meterPct()"></i>
-                  <span class="t" [style.left.%]="targetPct()" title="Target"></span>
+              @if (median() !== null) {
+                <div>
+                  <div class="big">{{ medianText() }}<small>median</small></div>
+                  <p class="small muted" style="margin-top:6px">{{ liveCount() }} of {{ allCount() }} {{ allCount() === 1 ? 'workflow' : 'workflows' }} live · target {{ hours(target()) }}</p>
                 </div>
-                <div class="scale" style="margin-top:6px"><span>0</span><span>target {{ hours(target()) }}</span><span>{{ hours(meterMax()) }}</span></div>
-              </div>
-              <p class="base"><ff-icon name="clock" [size]="14" /><span>Before FlowForge: <b>{{ baseline }}</b> per workflow</span></p>
+                <div>
+                  <div class="meter" role="img" [attr.aria-label]="'Median ' + medianText() + ' against a target of ' + hours(target())">
+                    <i [class.over]="!onTarget()" [style.width.%]="meterPct()"></i>
+                    <span class="t" [style.left.%]="targetPct()" title="Target"></span>
+                  </div>
+                  <div class="scale" style="margin-top:6px"><span>0</span><span>target {{ hours(target()) }}</span><span>{{ hours(meterMax()) }}</span></div>
+                </div>
+              } @else {
+                <div>
+                  <div class="big">-</div>
+                  <p class="none-yet" style="margin-top:8px">No workflow has gone live yet · target {{ hours(target()) }}</p>
+                </div>
+              }
+              <p class="base"><ff-icon name="clock" [size]="14" /><span>Before FlowForge: <b>{{ baseline }}</b> per workflow</span>@if (gain(); as g) { <span class="gain">{{ g }}</span> }</p>
             </section>
 
             <a routerLink="/workflows" class="tile tile-green reveal" style="--i:3">
@@ -428,6 +437,17 @@ export class HomeComponent {
   protected readonly onTarget = computed(() => (this.median() ?? Infinity) <= this.target());
   protected readonly meterMax = computed(() => Math.max(this.target() * 2, Math.ceil(this.median() ?? 0)));
   protected readonly meterPct = computed(() => Math.min(100, ((this.median() ?? 0) / this.meterMax()) * 100));
+  /** The API rounds to 0.1 h, so 0 means "under 6 minutes", not "no time". */
+  protected readonly medianText = computed(() => { const m = this.median(); return m === null ? '-' : m < 0.1 ? '< 6 min' : this.hours(m); });
+  protected readonly allCount = computed(() => this.insights()?.processes.length ?? 0);
+  protected readonly liveCount = computed(() => (this.insights()?.processes ?? []).filter((p) => p.configHours != null).length);
+  /** Against the low end of the old 3–10 days (72 h), so the claim is never overstated. */
+  protected readonly gain = computed(() => {
+    const m = this.median();
+    if (m === null) return null;
+    const x = Math.round(72 / Math.max(m, 0.1));
+    return x >= 2 ? (x >= 100 ? 'Over 100× faster' : `${x}× faster`) : null;
+  });
   protected readonly targetPct = computed(() => (this.target() / this.meterMax()) * 100);
   protected readonly firstPassPct = computed(() => {
     const f = this.insights()?.firstPass;

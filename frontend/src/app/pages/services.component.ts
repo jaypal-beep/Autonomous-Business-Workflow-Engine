@@ -1,7 +1,7 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
-import { fmtAgo, fmtDate, getApplication, listServices, myApplications, roleLabel, startService,
-  type ApplicationDetail, type ApplicationItem, type LiveService } from '../core/api';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { Router, RouterLink } from '@angular/router';
+import { fmtAgo, fmtDate, fmtDateTime, getApplication, listServices, listTasks, myApplications, roleLabel, startService,
+  type ApplicationDetail, type ApplicationItem, type LiveService, type TaskItem } from '../core/api';
 import { Session } from '../core/session';
 import { AlertComponent } from '../shared/alert.component';
 import { IconComponent } from '../shared/icon.component';
@@ -31,7 +31,14 @@ const TINTS = ['#7a5cff', '#2f7bf6', '#f08a24', '#e5508f', '#13a89e', '#22a35a']
     .live i { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ok) 25%, transparent); }
     .svc h3 { font: 600 16px var(--f-display); margin: 0; }
     .svc .gu { font-size: 13px; color: var(--muted); margin-top: 2px; display: block; }
-    .svc .btn { margin-top: auto; justify-content: center; }
+    .svc .btn { justify-content: center; }
+    .svc > .btn { margin-top: auto; }
+    .confirm { margin-top: auto; display: flex; flex-direction: column; gap: 10px; padding-top: 14px; border-top: 1px solid var(--line); }
+    .confirm p { margin: 0; display: flex; gap: 8px; align-items: flex-start; font-size: 13px; }
+    .confirm p ff-icon { color: #c2600f; margin-top: 1px; }
+    .confirm .acts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .confirm .acts .wide { grid-column: 1 / -1; }
+    .go { display: inline-flex; align-items: center; gap: 6px; }
 
     .apps { display: flex; flex-direction: column; gap: 12px; }
     .app { padding: 0; border-radius: 20px; overflow: hidden; }
@@ -67,14 +74,23 @@ const TINTS = ['#7a5cff', '#2f7bf6', '#f08a24', '#e5508f', '#13a89e', '#22a35a']
     .track .rl i { width: 7px; height: 7px; border-radius: 2px; background: var(--c); }
     .hist { margin: 22px 0 0; padding: 16px 0 0; border-top: 1px dashed var(--line-2); list-style: none; display: flex; flex-direction: column; gap: 10px; }
     .hist li { display: flex; gap: 12px; font-size: 13px; align-items: baseline; }
-    .hist time { flex: 0 0 120px; color: var(--dim); font-size: 12px; }
+    .hist time { flex: 0 0 150px; color: var(--dim); font-size: 12px; }
     .hist b { font-weight: 600; }
+    @media (max-width: 600px) {
+      .row-a { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px 12px; padding: 14px; }
+      .row-a .st { grid-column: 1 / -1; justify-self: start; white-space: normal; height: auto; min-height: 30px; padding: 5px 12px; }
+      .row-a .go, .row-a .toggle { justify-content: center; }
+      .row-a .go { grid-column: 1; }
+      .row-a .go + .toggle { grid-column: 2; justify-self: start; }
+      .row-a .toggle:not(.go + .toggle) { grid-column: 1 / -1; justify-self: start; }
+    }
     @media (max-width: 700px) {
       .track { grid-auto-flow: row; grid-auto-columns: auto; gap: 14px; }
       .track li { flex-direction: row; text-align: left; gap: 12px; padding: 0; }
       .track li::before { display: none; }
       .track li > div { align-items: flex-start; }
-      .hist time { flex-basis: 90px; }
+      .hist li { flex-direction: column; gap: 2px; }
+      .hist time { flex-basis: auto; }
     }
   `,
   template: `
@@ -91,11 +107,26 @@ const TINTS = ['#7a5cff', '#2f7bf6', '#f08a24', '#e5508f', '#13a89e', '#22a35a']
           <div class="svcs">
             @for (s of list; track s.key; let i = $index) {
               <article class="card svc" [style.--c]="tint(i)">
-                <div class="top"><span class="ic"><ff-icon name="services" [size]="21" /></span><span class="live"><i></i>Live · v{{ s.version }}</span></div>
+                <div class="top"><span class="ic"><ff-icon name="services" [size]="21" /></span><span class="live"><i></i>Open</span></div>
                 <div><h3>{{ s.name }}</h3>@if (s.nameGu) { <span class="gu" lang="gu">{{ s.nameGu }}</span> }</div>
-                <button type="button" class="btn btn-primary" [disabled]="busy() !== null" (click)="start(s)">
-                  @if (busy() === s.key) { <span class="spinner sm" aria-hidden="true"></span>Starting… } @else { Apply<ff-icon class="nudge" name="arrow" /> }
-                </button>
+                @if (confirmKey() === s.key) {
+                  <div class="confirm" role="group" [attr.aria-label]="'Apply for ' + s.name">
+                    @if (pendingFor(s.key); as p) {
+                      <p><ff-icon name="warn" [size]="15" /><span>You already have <b>{{ p.reference }}</b> waiting for you.</span></p>
+                    }
+                    <div class="acts">
+                      @if (pendingFor(s.key); as p) {
+                        <a class="btn btn-primary wide" [routerLink]="['/tasks', p.id]">Continue that one<ff-icon name="arrow" [size]="15" /></a>
+                      }
+                      <button type="button" class="btn" [class.btn-primary]="!pendingFor(s.key)" [class.btn-ghost]="!!pendingFor(s.key)" [disabled]="busy() !== null" (click)="start(s)">
+                        @if (busy() === s.key) { <span class="spinner sm" aria-hidden="true"></span>Starting… } @else { {{ pendingFor(s.key) ? 'Start new' : 'Start application' }} }
+                      </button>
+                      <button type="button" class="btn btn-ghost" [disabled]="busy() !== null" (click)="confirmKey.set(null)">Cancel</button>
+                    </div>
+                  </div>
+                } @else {
+                  <button type="button" class="btn btn-primary" [disabled]="busy() !== null" (click)="confirmKey.set(s.key)">Apply<ff-icon class="nudge" name="arrow" /></button>
+                }
               </article>
             } @empty {
               <div class="card empty"><div class="orb"><ff-icon name="services" [size]="24" /></div><b class="h2">No live services yet</b></div>
@@ -115,7 +146,10 @@ const TINTS = ['#7a5cff', '#2f7bf6', '#f08a24', '#e5508f', '#13a89e', '#22a35a']
                 <div class="row-a">
                   <span class="ic" [style.--c]="a.finished ? 'var(--ok)' : '#f08a24'"><ff-icon [name]="a.finished ? 'check' : 'clock'" [size]="19" /></span>
                   <div class="nm"><span class="ref">{{ a.reference }}</span><small>{{ a.processName }} · started {{ ago(a.startedAt) }}</small></div>
-                  <span class="st" [class.done]="a.finished">@if (!a.finished) { <i></i> }{{ a.finished ? 'Done · ' + a.where : a.where }}</span>
+                  <span class="st" [class.done]="a.finished">@if (!a.finished) { <i></i> }{{ a.finished ? 'Done · ' + stepName(a.where) : (taskFor(a.reference) ? 'Your turn · ' : '') + stepName(a.where) }}</span>
+                  @if (!a.finished && taskFor(a.reference); as t) {
+                    <a class="btn btn-primary btn-sm go" [routerLink]="['/tasks', t.id]">Continue<ff-icon name="arrow" [size]="14" /></a>
+                  }
                   <button type="button" class="btn btn-ghost btn-sm toggle" [attr.aria-expanded]="openId() === a.id" [attr.aria-controls]="'trk-' + a.id" (click)="toggle(a)">
                     Track<ff-icon name="chevron" [size]="14" /></button>
                 </div>
@@ -136,7 +170,7 @@ const TINTS = ['#7a5cff', '#2f7bf6', '#f08a24', '#e5508f', '#13a89e', '#22a35a']
                       </ol>
                       @if (d.history.length) {
                         <ul class="hist" aria-label="History">
-                          @for (h of d.history; track $index) { <li><time>{{ date(h.at) }}</time><span><b>{{ h.who }}</b> · {{ h.text }}</span></li> }
+                          @for (h of d.history; track $index) { <li><time>{{ dateTime(h.at) }}</time><span><b>{{ h.who }}</b> · {{ h.text }}</span></li> }
                         </ul>
                       }
                     } @else if (trackError()) {
@@ -160,6 +194,7 @@ const TINTS = ['#7a5cff', '#2f7bf6', '#f08a24', '#e5508f', '#13a89e', '#22a35a']
 })
 export class ServicesComponent {
   private readonly session = inject(Session);
+  private readonly router = inject(Router);
   protected readonly services = signal<LiveService[] | null>(null);
   protected readonly apps = signal<ApplicationItem[] | null>(null);
   protected readonly busy = signal<string | null>(null);
@@ -168,6 +203,19 @@ export class ServicesComponent {
   protected readonly openId = signal<string | null>(null);
   protected readonly detail = signal<ApplicationDetail | null>(null);
   protected readonly trackError = signal(false);
+  protected readonly confirmKey = signal<string | null>(null);
+  private readonly tasks = signal<TaskItem[]>([]);
+  protected readonly dateTime = fmtDateTime;
+
+  /** My own open steps, keyed by application reference (an applicant's "waiting for you"). */
+  private readonly mine = computed(() => {
+    const refs = new Set((this.apps() ?? []).filter((a) => !a.finished).map((a) => a.reference));
+    return new Map(this.tasks().filter((t) => refs.has(t.reference)).map((t) => [t.reference, t]));
+  });
+  protected taskFor(ref: string) { return this.mine().get(ref) ?? null; }
+  protected pendingFor(key: string) { return [...this.mine().values()].find((t) => t.processKey === key) ?? null; }
+  /** "Submit application (waiting for you)" → "Submit application". */
+  protected stepName(w: string) { return w.replace(/\s*\(waiting for you\)\s*$/i, ''); }
   protected readonly date = fmtDate;
   protected readonly ago = fmtAgo;
   protected readonly role = roleLabel;
@@ -179,7 +227,10 @@ export class ServicesComponent {
     this.loadApps();
   }
 
-  private loadApps() { myApplications().then((a) => this.apps.set(a)).catch(() => this.apps.set([])); }
+  private loadApps() {
+    myApplications().then((a) => this.apps.set(a)).catch(() => this.apps.set([]));
+    listTasks().then((t) => this.tasks.set(t)).catch(() => this.tasks.set([]));
+  }
 
   /** Open one tracker at a time. Without the tracker endpoint, it falls back to the current step name. */
   protected async toggle(a: ApplicationItem) {
@@ -198,9 +249,13 @@ export class ServicesComponent {
     this.error.set(null);
     try {
       const r = await startService(s.key);
+      this.session.refreshCounts();
+      // Go straight to the first form when it is the applicant's step; otherwise show where it went.
+      const first = (await listTasks().catch(() => [] as TaskItem[])).find((t) => t.reference === r.reference);
+      if (first) { this.router.navigate(['/tasks', first.id]); return; }
+      this.confirmKey.set(null);
       this.started.set(r.reference);
       this.loadApps();
-      this.session.refreshCounts();
     } catch (err) {
       this.error.set(errorText(err));
     } finally {

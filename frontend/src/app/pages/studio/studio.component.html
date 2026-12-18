@@ -160,7 +160,7 @@
                 }
               </ol>
             }
-            @case ('forms') { <ff-model-views [v]="v" mode="forms" /> }
+            @case ('forms') { <ff-model-views [v]="v" mode="forms" [editable]="canEdit()" [aiReady]="owner() && !chatLock()" (askAi)="askAi($event)" (saved)="onChanged($event); tab.set('forms')" /> }
             @case ('rules') { <ff-model-views [v]="v" mode="rules" /> }
             @case ('checks') {
               @if (v.issues.length === 0) {

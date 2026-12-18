@@ -45,6 +45,8 @@ export type LiveService = { key: string; name: string; nameGu: string | null; ve
 export type TaskItem = {
   id: string; stepId: string; name: string; role: string | null; processKey: string; processName: string;
   reference: string; createdAt: string; dueAt: string | null; overdue: boolean; assignee: string | null;
+  /** Optional until the API sends it; lets the task page load the tracker (S-07). */
+  applicationId?: string;
 };
 export type TaskDetail = { task: TaskItem; fields: FormField[]; application: { key: string; label: string; value: unknown }[] };
 /** One application with its route so far (SRS FR-010.4 tracker). */

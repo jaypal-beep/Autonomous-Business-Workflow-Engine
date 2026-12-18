@@ -32,15 +32,14 @@ const EXAMPLES = ['Give the clerk 1 day instead of 2', 'Add a fee payment step f
     .typing i { width: 6px; height: 6px; border-radius: 50%; background: var(--violet-2); animation: ff-bounce 1s infinite; }
     .typing i:nth-child(2) { animation-delay: .15s; } .typing i:nth-child(3) { animation-delay: .3s; }
     @keyframes ff-bounce { 40% { transform: translateY(-5px); opacity: .5; } }
-    .suggest { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px 10px; border-top: 1px solid var(--line); }
-    .sg-h { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--dim); padding: 0 6px 4px; }
-    .sg-ic { width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center; flex: none; color: #7a5cff; background: rgba(122,92,255,.1); }
-    .sg-t { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .sg-go { color: var(--dim); opacity: 0; transform: translateX(-4px); transition: opacity .2s, transform .25s var(--spring); }
-    .suggest button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 6px 8px 6px 6px; border-radius: 12px; font: 500 12.5px var(--f-body); border: 1px solid transparent; color: var(--text); background: transparent; text-align: left; cursor: pointer;
-      transition: all .3s var(--spring); }
-    .suggest button:hover:not([disabled]) { background: var(--panel-2); border-color: var(--line); }
-    .suggest button:hover .sg-go { opacity: 1; transform: none; }
+    .suggest { display: flex; gap: 6px; padding: 10px 14px; border-top: 1px solid var(--line); overflow-x: auto; scrollbar-width: none;
+      mask-image: linear-gradient(90deg, #000 calc(100% - 24px), transparent); }
+    .suggest::-webkit-scrollbar { display: none; }
+    .suggest button { display: inline-flex; align-items: center; gap: 6px; flex: none; height: 30px; padding: 0 12px 0 9px; border-radius: 99px;
+      font: 500 12.5px var(--f-body); border: 1px solid var(--line-2); color: var(--text); background: var(--panel); white-space: nowrap; cursor: pointer;
+      transition: background-color .2s, border-color .2s; }
+    .suggest button ff-icon { color: #7a5cff; }
+    .suggest button:hover:not([disabled]) { background: var(--panel-2); border-color: var(--text); }
     .suggest button[disabled] { opacity: .5; cursor: default; }
     form { margin: 0 14px 14px; }
     .ring { border-radius: 16px; border: 1px solid var(--line-2); background: var(--panel); transition: border-color .25s, box-shadow .25s; }
@@ -78,12 +77,9 @@ const EXAMPLES = ['Give the clerk 1 day instead of 2', 'Add a fee payment step f
       @if (locked(); as reason) {
         <div style="padding:0 14px 14px"><ff-alert kind="info" title="Changes are paused">{{ reason }}</ff-alert></div>
       } @else {
-        <div class="suggest">
-          <span class="sg-h">Try asking</span>
+        <div class="suggest" role="group" aria-label="Try asking">
           @for (x of examples; track x) {
-            <button type="button" [disabled]="busy()" (click)="text.set(x); field.focus()" [attr.lang]="isGu(x) ? 'gu' : null">
-              <span class="sg-ic"><ff-icon name="sparkle" [size]="13" /></span><span class="sg-t">{{ x }}</span><ff-icon class="sg-go" name="arrow" [size]="14" />
-            </button>
+            <button type="button" [disabled]="busy()" [title]="x" (click)="text.set(x); field.focus()" [attr.lang]="isGu(x) ? 'gu' : null"><ff-icon name="sparkle" [size]="13" />{{ x }}</button>
           }
         </div>
         <form (submit)="send($event)" novalidate>
@@ -117,6 +113,15 @@ export class ChatPanelComponent {
       const v = this.v();
       getConversation(v.processKey).then((t) => { this.turns.set(t.slice(-8)); this.scroll(); }).catch(() => this.turns.set([]));
     }, { allowSignalWrites: true });
+  }
+
+  /** Fill the box with a request from elsewhere in the studio; the owner reads it and presses Send. */
+  prefill(text: string) {
+    this.text.set(text);
+    this.error.set(null);
+    const el = this.field().nativeElement;
+    el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    setTimeout(() => { el.focus(); el.setSelectionRange(text.length, text.length); }, 50);
   }
 
   protected isGu(x: string) { return /[઀-૿]/.test(x); }

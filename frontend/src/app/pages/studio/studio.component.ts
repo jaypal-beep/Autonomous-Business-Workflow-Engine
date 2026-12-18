@@ -44,6 +44,9 @@ export class StudioComponent {
   protected readonly session = inject(Session);
   private readonly key = toSignal(inject(ActivatedRoute).paramMap.pipe(map((p) => p.get('key') ?? '')), { initialValue: '' });
   private readonly map = viewChild(FlowMapComponent);
+  private readonly chat = viewChild(ChatPanelComponent);
+  /** Put a request into the Forge AI box (from the Forms tab) for the owner to check and send. */
+  protected askAi(text: string) { this.chat()?.prefill(text); }
 
   protected readonly v = signal<VersionView | null>(null);
   protected readonly loadError = signal<string | null>(null);
@@ -197,8 +200,8 @@ export class StudioComponent {
   protected onChanged(v: VersionView) {
     this.editing.set(null);
     this.show(v);
-    this.tab.set('diagram');
-    queueMicrotask(() => this.map()?.replay());
+    // Stay where the owner is working (Forms, Rules…); only the map replays its draw-in.
+    if (this.tab() === 'diagram') queueMicrotask(() => this.map()?.replay());
     const changes = v.changes ?? [];
     this.session.show({ title: `Version ${v.version} saved`, text: changes.length ? changes.map((c) => c.text).join('; ') : 'Nothing else changed.' });
   }

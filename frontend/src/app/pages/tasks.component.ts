@@ -50,7 +50,7 @@ const FILTERS: { id: Filter; label: string }[] = [
     .tt tr.late td:first-child { box-shadow: inset 3px 0 0 var(--bad); }
     .nm { display: flex; align-items: center; gap: 12px; min-width: 0; }
     .ic { width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; flex: none; color: var(--c); background: color-mix(in srgb, var(--c) 12%, var(--panel)); }
-    .nm b { display: block; font-weight: 600; }
+    .nm b { display: block; font-weight: 600; white-space: nowrap; }
     .nm small { font-size: 12.5px; color: var(--muted); }
     .ref { font: 500 12.5px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--muted); white-space: nowrap; }
     .who { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; white-space: nowrap; }
@@ -66,6 +66,7 @@ const FILTERS: { id: Filter; label: string }[] = [
     .left.none b { color: var(--dim); font-weight: 500; }
     .ago { font-size: 12.5px; color: var(--muted); white-space: nowrap; }
     .act { text-align: right; white-space: nowrap; }
+    @media (max-width: 1280px) { .c-ago { display: none; } }
     .go { width: 32px; height: 32px; border-radius: 50%; display: inline-grid; place-items: center; color: var(--dim); transition: transform .25s var(--ease), color .2s; }
     tr:hover .go { color: var(--text); transform: translateX(3px); }
 
@@ -88,6 +89,7 @@ const FILTERS: { id: Filter; label: string }[] = [
       @if (error()) { <ff-alert kind="error" title="That didn't work">{{ error() }}</ff-alert> }
 
       @if (rows(); as all) {
+        @if (all.length) {
         <div class="facts reveal" style="--i:1">
           <div class="card fact" style="--c:#7a5cff"><span class="fi"><ff-icon name="tasks" [size]="19" /></span><div><b>{{ all.length }}</b><span>Open</span></div></div>
           <div class="card fact" style="--c:#e5484d"><span class="fi"><ff-icon name="clock" [size]="19" /></span><div><b>{{ count().overdue }}</b><span>Overdue</span></div></div>
@@ -103,12 +105,13 @@ const FILTERS: { id: Filter; label: string }[] = [
           </div>
           <label class="search"><ff-icon name="search" [size]="16" /><input type="search" placeholder="Search" aria-label="Search tasks" [value]="q()" (input)="q.set($any($event.target).value)" /></label>
         </div>
+        }
 
         <div class="card reveal" style="--i:3;padding:8px">
           @if (shown().length) {
             <div class="table-wrap">
               <table class="table table-ink tt">
-                <thead><tr><th>Task</th><th>Reference</th><th>Who</th><th>Time left</th><th>Received</th><th><span class="sr-only">Action</span></th></tr></thead>
+                <thead><tr><th>Task</th><th>Reference</th><th>Who</th><th>Time left</th><th class="c-ago">Received</th><th><span class="sr-only">Action</span></th></tr></thead>
                 <tbody>
                   @for (t of shown(); track t.item.id) {
                     <tr [class.late]="t.left.tone === 'bad'" (click)="open(t.item)">
@@ -182,7 +185,8 @@ export class TasksComponent {
 
   private load() { listTasks().then((t) => this.rows.set(t)).catch((e) => this.error.set(errorText(e))); }
 
-  protected open(t: TaskItem) { if (t.assignee) void this.router.navigate(['/tasks', t.id]); }
+  /** Team tasks open read-only first, so the officer sees the application before claiming it. */
+  protected open(t: TaskItem) { void this.router.navigate(['/tasks', t.id]); }
 
   /** Claim a team task, then open it. If the server has no claim yet, opening the task still works. */
   protected async claim(t: TaskItem, e: Event) {
@@ -193,9 +197,9 @@ export class TasksComponent {
       await claimTask(t.id);
       await this.router.navigate(['/tasks', t.id]);
     } catch (err) {
-      // No claim endpoint on this server yet: the task can still be opened and completed.
-      if (err instanceof Error && /^40[45]\b/.test(err.message)) await this.router.navigate(['/tasks', t.id]);
-      else this.error.set(errorText(err));
+      // 409: someone in the team took it first; 404: no longer open for this team. Either way, refresh the list.
+      this.error.set(errorText(err));
+      this.load();
     } finally {
       this.claiming.set(null);
     }

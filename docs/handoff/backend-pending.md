@@ -18,7 +18,7 @@
 For: backend (FlowForge.Api, `backend/workflow-service`) · From: frontend · Checked against `dev` at `65f632e` · 17 Dec 2026
 
 I compared every API call in `frontend/src/app/core/api.ts` with the routes in `Controllers/*.cs`.
-**Everything the frontend already used works.** The redesigned screens call **9 endpoints that don't exist yet**, plus
+**Everything the frontend already used works.** The redesigned screens call **9 endpoints that don't exist yet** (plus one field, item 10), plus
 **3 small additions to existing responses**. Until they exist, those screens fall back as follows:
 
 - tasks: navigate without claiming;
@@ -249,6 +249,30 @@ The table `policy_rule` already exists **but is empty**, and `PolicyCheck` doesn
 - Auditors now get an **Audit log** link. The page calls `GET /api/v1/audit`; admins keep using `GET /api/v1/admin/audit`.
 - Add a small controller with `[Authorize(Roles = "ADMIN,AUDITOR")]` that returns the same `List<AuditLine>` (`AdminService.AuditAsync`). Read-only; no write routes.
 - Until it exists, an auditor sees "Couldn't load Master admin" on that page.
+
+### 10. `applicationId` on `TaskItem` (S-07 "instance tracker" on the task screen)
+
+- The task page now shows a **Progress** card from `GET /api/v1/applications/{id}`, but `TaskItem` has no application id.
+- Add `Guid ApplicationId` to `TaskItem` in `Services/Views.cs` (the inbox query already selects `t.application_id`), so it reaches `GET /api/v1/tasks` and `GET /api/v1/tasks/{id}`.
+- The frontend reads it as optional `applicationId`. Until then only the applicant's own tasks show progress (matched by reference); officers see none.
+- `TrackAsync` already lets officers with an open team task read the application, so no access change is needed.
+
+### 11. Richer form fields (FR-002.1: select, textarea, checkbox, min/max/format)
+
+- `FormField` has only `key`, `label_en`, `label_gu`, `type`, `required`. FR-002.1 also asks for choice lists and min/max/format checks.
+- Suggested optional additions: `options` (list of `{value, label_en, label_gu}` for `select`), `min`, `max`, `pattern`. Allow types `select`, `textarea`, `checkbox` in the AI prompt and in `Coerce`.
+- The Forms tab already draws `textarea` and `checkbox`; it will show options and limits once they exist.
+- **New (frontend done):** the Forms tab now offers these types: `text`, `textarea`, `email`, `phone`, `pincode`, `number`, `date`, `boolean`, `checkbox`, `file`. `Coerce` already stores the extra ones as text (its `default` branch), so they work today. The task page checks the format before sending; please add the same check in `Coerce` so a direct API call can't skip it:
+  - `email`: `^[^\s@]+@[^\s@]+\.[^\s@]{2,}$`
+  - `phone`: Indian mobile, 10 digits starting 6–9, after removing spaces, `-`, and a leading `+91` or `0`
+  - `pincode`: `^[1-9]\d{5}$`
+  - `checkbox`: the UI sends the string `"Confirmed"` when ticked, nothing when not
+  - Also add `textarea`, `email`, `phone`, `pincode`, `checkbox` to the AI's allowed types (`ai-service/app/models.py` and `llm.py`) so Forge AI can use them.
+
+### 12. "Time to go live" shows "< 6 min" (Overview, SRS S-10 headline KPI)
+
+- `InsightsService.GetAsync` rounds `config_hours` to 0.1 h, so anything under 6 minutes comes back as `0`. Round to 0.01 h (or send minutes) so the card can show e.g. "4 min".
+- The only live workflow (Trade Licence v1) was seeded and deployed within seconds of being created, so its time is about 0. For the demo, take a workflow through the real path (forge → check → test → approve → go live) so the median shows a real value.
 
 ## Priority 3: small additions to existing responses (all optional, the UI hides what's missing)
 
